@@ -1,40 +1,19 @@
 # User Stories
-<!--
-A user story describes ONE thing a user wants to do, from their point of view.
-Write 3–5 stories using this format:
 
-As a [type of user], I want to [do something] so that [I get this benefit].
+### Feature: Workspace Setup
+US1: As a student, I want to select a standard canvas size format so that my layout fits my school report or project material.
 
-Tips:
-- Give each story an ID (US1, US2...). You'll use these IDs in acceptance-criteria.md.
-- One action per story. If you see "and" in the middle, split it into two stories.
-- The "so that" part is the reason. If you can't think of one, you may not need that feature.
-- Put your most important story first. That's the one you'll build first.
+US2: As a student, I want to enter custom canvas dimensions so that I can create designs for specific project requirements.
 
-Example:
-US1: As a customer, I want to see today's menu with prices so that I can decide what to order.
+### Feature: Background Customization
+US3: As a student, I want to apply a solid color or gradient to the canvas background so that I can quickly set the mood of my school graphic.
 
-US - User Story
--->
+US4: As a student, I want to apply a pattern overlay to the canvas background so that my design looks more visually engaging without paid templates.
 
-### Feature: 
-US1:
+### Feature: Graphic Elements
+US5: As a student, I want to add, recolor, and resize basic shapes and icons on the canvas so that I can decorate and organize my school graphics.
 
-US2:
+### Feature: Text Editing and Export
+US6: As a student, I want to add and style custom text (font, color, alignment, and size) on the canvas so that I can clearly communicate my project message.
 
-US3:
-
-### Feature: 
-US1:
-
-US2:
-
-US3:
-
-### Feature:
-US1:
-
-US2:
-
-US3:
-
+US7: As a student, I want to preview and download my finished design as an image file so that I can submit or share my school project easily.
