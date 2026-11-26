@@ -1,0 +1,633 @@
+/* =========================================================
+   REAR STUDIO: styles.css  (blue + white theme)
+   One file for every page.
+   1. Basics and colors
+   2. Homepage (index.html)
+   3. Studio page (studio.html)
+
+   To change the theme later, edit the colors in :root below.
+   ========================================================= */
+
+/* ---------- 1. BASICS AND COLORS ---------- */
+:root {
+  --navy: #0b2a5b;           /* darkest blue: headings, hero start */
+  --blue: #1d5fd6;           /* main blue: buttons, active states */
+  --blue-bright: #2f7bff;    /* lighter blue: shapes, hero end */
+  --sky: #e8f1ff;            /* very light blue: soft fills */
+  --paper: #f3f7ff;          /* page background (blue-tinted white) */
+  --surface: #ffffff;        /* cards and panels */
+  --ink: #0f1f3d;            /* main text */
+  --muted: #4f5f7d;          /* small notes */
+  --line: #d3def2;           /* borders */
+  --sun: #ffc83d;            /* small yellow highlight (focus rings on blue) */
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.5;
+}
+
+/* Makes the "hidden" attribute always win */
+[hidden] {
+  display: none !important;
+}
+
+/* Text for screen readers only (not shown on screen) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Visible outline when using the keyboard */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+
+/* =========================================================
+   2. HOMEPAGE
+   ========================================================= */
+
+/* PATTERN BACKGROUND: a grid of soft blue dots over a light blue gradient */
+body.home {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(rgba(29, 95, 214, 0.20) 1.3px, transparent 1.3px),
+    linear-gradient(180deg, #e3edff 0%, #f7faff 60%, #ffffff 100%);
+  background-size: 24px 24px, 100% 100%;
+  background-attachment: fixed;
+}
+
+/* Sidebar on the left, content on the right */
+.app-shell {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  min-height: 100vh;
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 8px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.sidebar-logo {
+  margin-bottom: 18px;
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  color: var(--blue);
+  text-decoration: none;
+}
+
+.nav-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 4px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.nav-link svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-link:hover {
+  background: var(--sky);
+  color: var(--navy);
+}
+
+.nav-link.active {
+  background: var(--sky);
+  color: var(--blue);
+  font-weight: 600;
+}
+
+/* ---------- Main area ---------- */
+.home-main {
+  min-width: 0;                 /* lets the content shrink on small screens */
+  padding: 28px 40px 64px;
+}
+
+/* ---------- Intro banner: blue gradient + grid pattern ---------- */
+.hero {
+  max-width: none;
+  margin-bottom: 48px;
+  padding: 56px 48px 48px;
+  border-radius: 20px;
+  color: #ffffff;
+  background-color: var(--navy);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(135deg, var(--navy) 0%, var(--blue) 65%, var(--blue-bright) 100%);
+  background-size: 36px 36px, 36px 36px, 100% 100%;
+}
+
+.hero h1 {
+  max-width: 16ch;
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+
+.hero-text {
+  margin: 0 0 26px;
+  max-width: 56ch;
+  font-size: 1.1rem;
+  color: #dbe8ff;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+/* White button on the blue banner */
+.btn-primary {
+  display: inline-block;
+  padding: 14px 28px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--navy);
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+}
+
+.btn-primary:hover {
+  background: var(--sun);
+}
+
+.btn-link {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* On the dark banner, focus rings are yellow so they stand out */
+.hero a:focus-visible,
+.hero input:focus-visible {
+  outline-color: var(--sun);
+}
+
+/* ---------- Search bar ---------- */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  padding: 0 18px;
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+
+.search:focus-within {
+  border-color: var(--sun);
+}
+
+.search svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+}
+
+.search input:focus-visible {
+  outline: none;                 /* the whole bar already shows a border */
+}
+
+/* ---------- Sections ---------- */
+.block {
+  margin-bottom: 48px;
+}
+
+.block h2 {
+  margin: 0 0 18px;
+  font-size: 1.4rem;
+  letter-spacing: -0.01em;
+  color: var(--navy);
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.section-head a {
+  font-weight: 600;
+  color: var(--blue);
+}
+
+/* ---------- Size tiles (each shape shows the real proportions) ---------- */
+.quick-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.size-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 150px;
+  padding: 16px 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.size-tile:hover {
+  border-color: var(--blue);
+  box-shadow: 0 6px 16px rgba(29, 95, 214, 0.18);
+}
+
+/* Fixed box so every tile lines up; the shape inside gets its size from script.js */
+.size-shape-box {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100px;
+  margin-bottom: 8px;
+}
+
+.size-shape {
+  background: linear-gradient(135deg, var(--blue) 0%, var(--blue-bright) 100%);
+  border-radius: 3px;
+}
+
+.size-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-align: center;
+  color: var(--navy);
+}
+
+.size-dim {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ---------- Features (plain columns, no cards) ---------- */
+.feature-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  padding-top: 8px;
+  border-top: 3px solid var(--blue);
+}
+
+.feature-list h3 {
+  margin: 16px 0 6px;
+  font-size: 1.05rem;
+  color: var(--navy);
+}
+
+.feature-list p {
+  margin: 0;
+  max-width: 38ch;
+  color: var(--muted);
+}
+
+/* ---------- Template cards ---------- */
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 20px;
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.template-preview {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  margin-bottom: 10px;
+  background: #d9e6fb;
+  border-radius: 12px;
+}
+
+.template-card:hover .template-preview {
+  outline: 3px solid var(--blue);
+}
+
+.template-name {
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.template-size {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Small drawings of each design. Each has the real proportions. */
+.mini {
+  position: relative;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgba(11, 42, 91, 0.25);
+  overflow: hidden;
+}
+
+/* A blue "title" bar and a "text" bar on every mini design */
+.mini::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  top: 14%;
+  width: 60%;
+  height: 14%;
+  background: var(--blue);
+}
+
+.mini::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  top: 36%;
+  width: 40%;
+  height: 6%;
+  background: var(--line);
+}
+
+.mini-poster { height: 150px; aspect-ratio: 3 / 4; }
+.mini-slide  { width: 82%;    aspect-ratio: 16 / 9; background: var(--sky); }
+.mini-square { height: 120px; aspect-ratio: 1; }
+.mini-story  { height: 170px; aspect-ratio: 9 / 16; }
+
+.no-results {
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+/* ---------- Homepage on phones: sidebar becomes a bottom bar ---------- */
+@media (max-width: 800px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    height: 64px;
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 0;
+    padding: 4px 8px;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .sidebar-logo {
+    display: none;
+  }
+
+  .nav-link {
+    flex: 1;
+    padding: 6px 2px;
+  }
+
+  .home-main {
+    padding: 16px 14px 96px;      /* extra space at the bottom for the bar */
+  }
+
+  .hero {
+    padding: 36px 22px 32px;
+    border-radius: 16px;
+  }
+
+  .feature-list {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .size-tile {
+    width: calc(50% - 8px);       /* two tiles per row */
+  }
+}
+
+
+/* =========================================================
+   3. STUDIO PAGE (studio.html)
+   ========================================================= */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  padding: 12px 20px;
+  background: var(--navy);
+}
+
+.topbar .brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.topbar .brand:focus-visible {
+  outline-color: var(--sun);
+}
+
+/* Controls on the left, stage on the right.
+   The stage has the same dotted pattern as the homepage. */
+.workspace {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+  padding: 16px;
+  color: var(--ink);
+  min-height: calc(100vh - 53px);
+  overflow-x: hidden;
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(29, 95, 214, 0.20) 1.3px, transparent 1.3px);
+  background-size: 24px 24px;
+}
+
+.controls,
+.stage {
+  min-width: 0;
+}
+
+/* ---------- Controls panel ---------- */
+.controls {
+  align-self: start;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.control-group + .control-group {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.control-group h2 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  color: var(--navy);
+}
+
+.placeholder-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* ---------- Preset buttons (JavaScript creates these) ---------- */
+.preset-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preset-buttons button {
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.preset-buttons button:hover {
+  border-color: var(--blue);
+  background: var(--sky);
+}
+
+/* The selected preset. JavaScript adds the class "active". */
+.preset-buttons button.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+/* ---------- Stage and canvas ---------- */
+.stage {
+  display: block;
+  text-align: center;
+  padding: 8px;
+}
+
+.size-label {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 4px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* The viewBox (set by JavaScript) decides the shape.
+   These rules only limit how big it may look on screen. */
+#canvas {
+  display: block;
+  margin: 0 auto;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 70vh;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(11, 42, 91, 0.25);
+}
+
+/* ---------- Studio on phones ---------- */
+@media (max-width: 800px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .preset-buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .preset-buttons button {
+    width: auto;
+    flex: 1 1 140px;
+  }
+
+  #canvas {
+    max-height: 60vh;
+  }
+}

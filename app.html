@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>REAR Studio – Free design in your browser</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body class="home">
+
+  <div class="app-shell">
+
+    <!-- ========== SIDEBAR (bottom bar on phones) ========== -->
+    <nav class="sidebar" aria-label="Main">
+      <a class="sidebar-logo" href="index.html">REAR</a>
+
+      <a class="nav-link active" href="index.html" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
+        <span>Home</span>
+      </a>
+      <a class="nav-link" href="templates.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="5"/><rect x="13" y="10" width="8" height="11"/><rect x="3" y="13" width="8" height="8"/></svg>
+        <span>Templates</span>
+      </a>
+      <a class="nav-link" href="studio.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>
+        <span>Studio</span>
+      </a>
+      <a class="nav-link" href="about.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+        <span>Guide</span>
+      </a>
+    </nav>
+
+    <!-- ========== MAIN CONTENT ========== -->
+    <main class="home-main">
+
+      <!-- Intro -->
+      <section class="hero">
+        <h1>Design anything. Free, right in your browser.</h1>
+        <p class="hero-text">
+          REAR Studio gives you the essential design tools for school posters, slides and
+          social posts. No subscription and nothing to install.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn-primary" href="studio.html">Start Designing</a>
+          <a class="btn-link" href="templates.html">Browse templates</a>
+        </div>
+
+        <label class="search">
+          <span class="visually-hidden">Search sizes and templates</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="search-input" placeholder="Search sizes and templates" autocomplete="off">
+        </label>
+      </section>
+
+      <!-- Standard sizes: script.js builds these tiles from the PRESETS list -->
+      <section class="block searchable">
+        <h2>Start with a size</h2>
+        <div id="quick-start" class="quick-start"></div>
+      </section>
+
+      
+
+      <!-- Template previews -->
+      <section class="block searchable">
+        <div class="section-head">
+          <h2>Templates</h2>
+          <a href="templates.html">See all</a>
+        </div>
+
+        <div class="template-grid">
+          <a class="template-card" href="studio.html?size=poster" data-search="school poster 1200 1600">
+            <div class="template-preview"><div class="mini mini-poster"></div></div>
+            <span class="template-name">School Poster</span>
+            <span class="template-size">1200 × 1600</span>
+          </a>
+
+          <a class="template-card" href="studio.html?size=slide" data-search="presentation slide 1280 720">
+            <div class="template-preview"><div class="mini mini-slide"></div></div>
+            <span class="template-name">Presentation Slide</span>
+            <span class="template-size">1280 × 720</span>
+          </a>
+
+          <a class="template-card" href="studio.html?size=square" data-search="social media post square 1080">
+            <div class="template-preview"><div class="mini mini-square"></div></div>
+            <span class="template-name">Social Media Post</span>
+            <span class="template-size">1080 × 1080</span>
+          </a>
+
+          <a class="template-card" href="studio.html?size=story" data-search="event story 1080 1920">
+            <div class="template-preview"><div class="mini mini-story"></div></div>
+            <span class="template-name">Event Story</span>
+            <span class="template-size">1080 × 1920</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="block features">
+        <h2>Why REAR Studio</h2>
+        <div class="feature-list">
+          <div>
+            <h3>Free to use</h3>
+            <p>Backgrounds, patterns, shapes, text and downloads, with no paid templates.</p>
+          </div>
+          <div>
+            <h3>Nothing to install</h3>
+            <p>Open it in any browser and start designing in seconds.</p>
+          </div>
+          <div>
+            <h3>Works on your phone</h3>
+            <p>The workspace fits small screens, so you can finish a design anywhere.</p>
+          </div>
+        </div>
+      </section>
+
+      <p id="no-results" class="no-results" hidden>
+        Nothing matches that search. Try "poster", "slide" or "square".
+      </p>
+
+    </main>
+  </div>
+
+</body>
+</html>
