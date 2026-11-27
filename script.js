@@ -19,7 +19,8 @@
     { id: "poster", name: "Poster",             width: 1200, height: 1600 },
     { id: "slide",  name: "Presentation Slide", width: 1280, height: 720  },
     { id: "square", name: "Square Post",        width: 1080, height: 1080 },
-    { id: "story",  name: "Story",              width: 1080, height: 1920 }
+    { id: "story",  name: "Story",              width: 1080, height: 1920 },
+    { id: "certificate", name: "Certificate", width: 1123, height: 794 }
   ];
 
   const DEFAULT_PRESET_ID = "square";
@@ -29,46 +30,211 @@
   }
 
 
+/* ---------- Ready-made templates ----------
+     Positions are fractions (0 to 1) of the canvas, so one template
+     works at any size. k = r (rect), c (circle), s (star), t (text).
+     f = fill, o = opacity, s (text) = font size as a fraction of width,
+     a = "m" centers the text. Each template uses a size from PRESETS. */
+  const TEMPLATES = [
+    { id: "science-fair", name: "Science Fair", size: "poster", hot: 1,
+      bg: ["#0b2a5b", "#2f7bff"], pat: { color: "rgba(255,255,255,.18)" },
+      els: [
+        { k: "c", x: .78, y: .2, r: .22, f: "#ffc83d", o: .9 },
+        { k: "s", x: .78, y: .2, r: .12, f: "#fff" },
+        { k: "c", x: .2, y: .78, r: .14, f: "#fff", o: .15 },
+        { k: "r", x: .1, y: .45, w: .8, h: .01, f: "#fff" },
+        { k: "t", x: .1, y: .58, s: .11, f: "#fff", v: "SCIENCE" },
+        { k: "t", x: .1, y: .68, s: .11, f: "#ffc83d", v: "FAIR" },
+        { k: "t", x: .1, y: .82, s: .04, f: "#dbe8ff", v: "Friday at the school gym", b: 0 }
+      ] },
+    { id: "book-report", name: "Book Report", size: "slide", hot: 1,
+      bg: "#f3f7ff",
+      els: [
+        { k: "r", x: 0, y: 0, w: .38, h: 1, f: "#1d5fd6" },
+        { k: "c", x: .19, y: .5, r: .3, f: "#fff", o: .2 },
+        { k: "s", x: .19, y: .5, r: .16, f: "#ffc83d" },
+        { k: "t", x: .44, y: .42, s: .07, f: "#0b2a5b", v: "Book Report" },
+        { k: "r", x: .44, y: .5, w: .2, h: .012, f: "#1d5fd6" },
+        { k: "t", x: .44, y: .62, s: .03, f: "#4f5f7d", v: "Your name, class and date", b: 0 }
+      ] },
+    { id: "daily-quote", name: "Daily Quote", size: "square", hot: 1,
+      bg: "#ffc83d",
+      els: [
+        { k: "c", x: .85, y: .15, r: .28, f: "#1d5fd6" },
+        { k: "c", x: .1, y: .95, r: .2, f: "#fff", o: .5 },
+        { k: "t", x: .1, y: .5, s: .1, f: "#0b2a5b", v: "Dream big," },
+        { k: "t", x: .1, y: .64, s: .1, f: "#0b2a5b", v: "start small." },
+        { k: "t", x: .1, y: .88, s: .04, f: "#0b2a5b", v: "@yourclub", b: 0 }
+      ] },
+    { id: "event-story", name: "School Fiesta", size: "story", hot: 1,
+      bg: ["#00b894", "#0b7a75"],
+      els: [
+        { k: "c", x: .5, y: .3, r: .34, f: "#fff", o: .15 },
+        { k: "c", x: .5, y: .3, r: .2, f: "#ffc83d" },
+        { k: "t", x: .5, y: .62, s: .12, f: "#fff", v: "SCHOOL", a: "m" },
+        { k: "t", x: .5, y: .72, s: .12, f: "#fff", v: "FIESTA", a: "m" },
+        { k: "r", x: .2, y: .8, w: .6, h: .005, f: "#fff" },
+        { k: "t", x: .5, y: .87, s: .05, f: "#fff", v: "Dec 12 at 3 PM", a: "m", b: 0 }
+      ] },
+    { id: "reading-week", name: "Reading Week", size: "poster",
+      bg: ["#ffd9e8", "#fff1c9"],
+      els: [
+        { k: "r", x: 0, y: .6, w: 1, h: .4, f: "#1d5fd6" },
+        { k: "c", x: .5, y: .3, r: .22, f: "#ff7aa8" },
+        { k: "s", x: .5, y: .3, r: .1, f: "#fff" },
+        { k: "t", x: .5, y: .72, s: .13, f: "#fff", v: "READING", a: "m" },
+        { k: "t", x: .5, y: .83, s: .13, f: "#ffc83d", v: "WEEK", a: "m" },
+        { k: "t", x: .5, y: .93, s: .05, f: "#fff", v: "Read. Share. Grow.", a: "m", b: 0 }
+      ] },
+    { id: "project-pitch", name: "Project Pitch", size: "slide",
+      bg: ["#0b2a5b", "#1d5fd6"], pat: { color: "rgba(255,255,255,.1)", type: "grid" },
+      els: [
+        { k: "c", x: .88, y: .78, r: .28, f: "#2f7bff", o: .6 },
+        { k: "c", x: .95, y: .2, r: .12, f: "#ffc83d", o: .9 },
+        { k: "r", x: .08, y: .2, w: .012, h: .45, f: "#ffc83d" },
+        { k: "t", x: .12, y: .42, s: .075, f: "#fff", v: "Project Pitch" },
+        { k: "t", x: .12, y: .56, s: .032, f: "#dbe8ff", v: "Your big idea in one sentence", b: 0 }
+      ] },
+    { id: "club-recruitment", name: "Club Recruitment", size: "square",
+      bg: ["#7b5cff", "#2f7bff"], pat: { color: "rgba(255,255,255,.2)" },
+      els: [
+        { k: "s", x: .5, y: .28, r: .2, f: "#ffc83d" },
+        { k: "t", x: .5, y: .64, s: .1, f: "#fff", v: "JOIN US!", a: "m" },
+        { k: "t", x: .5, y: .76, s: .045, f: "#fff", v: "Robotics Club, Room 12", a: "m", b: 0 },
+        { k: "r", x: .3, y: .84, w: .4, h: .08, rx: .02, f: "#fff" },
+        { k: "t", x: .5, y: .895, s: .04, f: "#1d5fd6", v: "Sign up today", a: "m" }
+      ] },
+    { id: "certificate", name: "Certificate", size: "certificate",
+      bg: "#fffdf5",
+      els: [
+        { k: "r", x: .03, y: .05, w: .94, h: .9, f: "#1d5fd6" },
+        { k: "r", x: .037, y: .065, w: .926, h: .87, f: "#fffdf5" },
+        { k: "t", x: .5, y: .32, s: .07, f: "#0b2a5b", v: "CERTIFICATE", a: "m" },
+        { k: "t", x: .5, y: .44, s: .03, f: "#4f5f7d", v: "of Achievement", a: "m", b: 0 },
+        { k: "t", x: .5, y: .62, s: .06, f: "#1d5fd6", v: "Your Name", a: "m" },
+        { k: "r", x: .35, y: .66, w: .3, h: .004, f: "#0b2a5b" },
+        { k: "s", x: .5, y: .82, r: .07, f: "#ffc83d" }
+      ] }
+  ];
+
+  // Draws one template as an inline SVG string
+  function templateSVG(t) {
+    const p = findPreset(t.size), W = p.width, H = p.height, m = Math.min(W, H);
+    const gid = "bg-" + t.id;
+    let defs = "", body = "", fill = t.bg;
+
+    if (Array.isArray(t.bg)) {
+      defs += '<linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0" stop-color="' + t.bg[0] + '"/><stop offset="1" stop-color="' + t.bg[1] + '"/></linearGradient>';
+      fill = "url(#" + gid + ")";
+    }
+    body += '<rect width="' + W + '" height="' + H + '" fill="' + fill + '"/>';
+
+    if (t.pat) {
+      const g = m / 16, c = t.pat.color;
+      const mark = t.pat.type === "grid"
+        ? '<path d="M' + g + ' 0H0V' + g + '" fill="none" stroke="' + c + '" stroke-width="' + g / 30 + '"/>'
+        : '<circle cx="' + g / 2 + '" cy="' + g / 2 + '" r="' + g / 12 + '" fill="' + c + '"/>';
+      defs += '<pattern id="' + gid + 'p" width="' + g + '" height="' + g + '" patternUnits="userSpaceOnUse">' + mark + '</pattern>';
+      body += '<rect width="' + W + '" height="' + H + '" fill="url(#' + gid + 'p)"/>';
+    }
+
+    t.els.forEach(function (e) {
+      const x = e.x * W, y = e.y * H;
+      const paint = ' fill="' + e.f + '" fill-opacity="' + (e.o || 1) + '"';
+      if (e.k === "r") {
+        body += '<rect x="' + x + '" y="' + y + '" width="' + e.w * W + '" height="' + e.h * H +
+          '" rx="' + (e.rx || 0) * m + '"' + paint + '/>';
+      } else if (e.k === "c") {
+        body += '<circle cx="' + x + '" cy="' + y + '" r="' + e.r * m + '"' + paint + '/>';
+      } else if (e.k === "s") {
+        const pts = [];
+        for (let i = 0; i < 10; i++) {
+          const a = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? e.r * m * 0.45 : e.r * m;
+          pts.push((x + d * Math.cos(a)).toFixed(1) + "," + (y + d * Math.sin(a)).toFixed(1));
+        }
+        body += '<polygon points="' + pts.join(" ") + '"' + paint + '/>';
+      } else if (e.k === "t") {
+        body += '<text x="' + x + '" y="' + y + '" font-size="' + e.s * W + '" font-weight="' + (e.b === 0 ? 500 : 800) +
+          '" text-anchor="' + (e.a === "m" ? "middle" : "start") +
+          '" font-family="system-ui, Arial, sans-serif"' + paint + '>' + e.v + '</text>';
+      }
+    });
+
+    return '<svg class="tpl-art" viewBox="0 0 ' + W + " " + H + '" style="aspect-ratio:' + W + "/" + H +
+      '" role="img" aria-label="' + t.name + ' template" xmlns="http://www.w3.org/2000/svg"><defs>' + defs + "</defs>" + body + "</svg>";
+  }
+
+  // Small helper: make an element with a class and optional text
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  // Adds the round "next" arrow that scrolls a row sideways
+  function addScroller(row) {
+    const btn = el("button", "row-next", "\u203A");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Scroll right");
+    btn.addEventListener("click", function () {
+      row.scrollBy({ left: row.clientWidth * 0.8, behavior: "smooth" });
+    });
+    row.parentNode.appendChild(btn);
+  }
+
+  // Fills one row with template cards
+  function fillTemplateRow(rowId, list) {
+    const row = document.getElementById(rowId);
+    list.forEach(function (t) {
+      const p = findPreset(t.size);
+      const card = el("a", "tpl");
+      card.href = "studio.html?size=" + t.size + "&template=" + t.id;
+      card.dataset.search = (t.name + " " + p.name + " " + p.width + " " + p.height + " template").toLowerCase();
+      card.innerHTML = templateSVG(t);
+      card.appendChild(el("span", "template-name", t.name));
+      card.appendChild(el("span", "template-size", p.name + " \u00B7 " + p.width + " \u00D7 " + p.height));
+      row.appendChild(card);
+    });
+    addScroller(row);
+  }
+
+
   /* =======================================================
      2. HOMEPAGE
      ======================================================= */
   function initHome() {
+    const tints = ["#e3ecff", "#efe6ff", "#ffe8ef", "#dcf5ec", "#fff0d4", "#e6f4fb"];
     const tileBox = document.getElementById("quick-start");
 
-    // Build one tile per preset. Each links to the studio with ?size=...
-    PRESETS.forEach(function (preset) {
-      const tile = document.createElement("a");
-      tile.className = "size-tile";
-      tile.href = "studio.html?size=" + preset.id;
-      tile.dataset.search = (preset.name + " " + preset.width + " " + preset.height).toLowerCase();
+    // One colored card per size, plus a "Custom size" card
+    PRESETS.concat([{ id: "custom", name: "Custom size", custom: true }]).forEach(function (p, i) {
+      const tile = el("a", "size-tile");
+      tile.href = p.custom ? "studio.html" : "studio.html?size=" + p.id;
+      tile.dataset.search = (p.custom ? "custom size your own" : p.name + " " + p.width + " " + p.height).toLowerCase();
+      tile.style.setProperty("--tint", tints[i % tints.length]);
 
-      // The shape is drawn with the real proportions of the size
-      const shapeBox = document.createElement("span");
-      shapeBox.className = "size-shape-box";
+      const text = el("span", "size-text");
+      text.appendChild(el("span", "size-name", p.name));
+      text.appendChild(el("span", "size-dim", p.custom ? "Type your own" : p.width + " \u00D7 " + p.height));
 
-      const shape = document.createElement("span");
-      shape.className = "size-shape";
-      shape.style.aspectRatio = preset.width + " / " + preset.height;
-      if (preset.width >= preset.height) {
-        shape.style.width = "84px";     // wide or square: fix the width
-      } else {
-        shape.style.height = "90px";    // tall: fix the height
-      }
-      shapeBox.appendChild(shape);
+      // The shape keeps the real proportions of the size
+      const w = p.custom ? 1 : p.width, h = p.custom ? 1 : p.height;
+      const box = el("span", "size-shape-box");
+      const shape = el("span", "size-shape" + (p.custom ? " custom" : ""));
+      shape.style.aspectRatio = w + " / " + h;
+      if (w >= h) { shape.style.width = "60px"; } else { shape.style.height = "60px"; }
+      box.appendChild(shape);
 
-      const name = document.createElement("span");
-      name.className = "size-name";
-      name.textContent = preset.name;
-
-      const dim = document.createElement("span");
-      dim.className = "size-dim";
-      dim.textContent = preset.width + " × " + preset.height;
-
-      tile.appendChild(shapeBox);
-      tile.appendChild(name);
-      tile.appendChild(dim);
+      tile.appendChild(text);
+      tile.appendChild(box);
       tileBox.appendChild(tile);
     });
+    addScroller(tileBox);
+
+    fillTemplateRow("tpl-popular", TEMPLATES.filter(function (t) { return t.hot; }));
+    fillTemplateRow("tpl-more", TEMPLATES.filter(function (t) { return !t.hot; }));
 
     initHomeSearch();
   }

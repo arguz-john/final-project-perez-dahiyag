@@ -278,56 +278,102 @@ body.home {
   color: var(--blue);
 }
 
-/* ---------- Size tiles (each shape shows the real proportions) ---------- */
-.quick-start {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
+/* ---------- Scrolling rows (sizes and templates) ---------- */
+.row-wrap {
+  position: relative;
 }
 
+.row {
+  display: flex;
+  gap: 16px;
+  padding: 4px 2px 14px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.row > * {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+/* Round arrow that scrolls the row */
+.row-next {
+  position: absolute;
+  top: calc(50% - 20px);
+  right: -6px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgba(11, 42, 91, 0.2);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.row-next:hover {
+  background: var(--sky);
+}
+
+/* ---------- Size cards (colored, with the real shape on the right) ---------- */
 .size-tile {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  width: 150px;
-  padding: 16px 10px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  color: var(--ink);
+  justify-content: space-between;
+  gap: 12px;
+  width: 210px;
+  height: 84px;
+  padding: 0 16px;
+  background: var(--tint, var(--sky));
+  border-radius: 14px;
+  color: var(--navy);
   text-decoration: none;
 }
 
 .size-tile:hover {
-  border-color: var(--blue);
-  box-shadow: 0 6px 16px rgba(29, 95, 214, 0.18);
+  box-shadow: 0 6px 16px rgba(29, 95, 214, 0.2);
+  transform: translateY(-2px);
 }
 
-/* Fixed box so every tile lines up; the shape inside gets its size from script.js */
-.size-shape-box {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100px;
-  margin-bottom: 8px;
-}
-
-.size-shape {
-  background: linear-gradient(135deg, var(--blue) 0%, var(--blue-bright) 100%);
-  border-radius: 3px;
+.size-text {
+  display: flex;
+  flex-direction: column;
 }
 
 .size-name {
   font-weight: 700;
-  font-size: 0.95rem;
-  text-align: center;
-  color: var(--navy);
 }
 
 .size-dim {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.size-shape-box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+
+.size-shape {
+  background: linear-gradient(135deg, var(--blue) 0%, var(--blue-bright) 100%);
+  border-radius: 3px;
+  box-shadow: 0 3px 8px rgba(11, 42, 91, 0.3);
+}
+
+.size-shape.custom {
+  background: #ffffff;
+  border: 2px dashed var(--blue);
+  box-shadow: none;
 }
 
 /* ---------- Features (plain columns, no cards) ---------- */
@@ -351,14 +397,8 @@ body.home {
   color: var(--muted);
 }
 
-/* ---------- Template cards ---------- */
-.template-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 20px;
-}
-
-.template-card {
+/* ---------- Template cards (SVG drawn by script.js) ---------- */
+.tpl {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -366,16 +406,20 @@ body.home {
   text-decoration: none;
 }
 
-.template-preview {
-  display: grid;
-  place-items: center;
-  height: 200px;
-  margin-bottom: 10px;
-  background: #d9e6fb;
+.tpl-art {
+  display: block;
+  height: var(--h, 240px);
+  width: auto;
+  margin-bottom: 8px;
   border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(11, 42, 91, 0.22);
 }
 
-.template-card:hover .template-preview {
+#tpl-more {
+  --h: 210px;
+}
+
+.tpl:hover .tpl-art {
   outline: 3px solid var(--blue);
 }
 
@@ -388,40 +432,6 @@ body.home {
   font-size: 0.85rem;
   color: var(--muted);
 }
-
-/* Small drawings of each design. Each has the real proportions. */
-.mini {
-  position: relative;
-  background: var(--surface);
-  box-shadow: 0 2px 8px rgba(11, 42, 91, 0.25);
-  overflow: hidden;
-}
-
-/* A blue "title" bar and a "text" bar on every mini design */
-.mini::before {
-  content: "";
-  position: absolute;
-  left: 12%;
-  top: 14%;
-  width: 60%;
-  height: 14%;
-  background: var(--blue);
-}
-
-.mini::after {
-  content: "";
-  position: absolute;
-  left: 12%;
-  top: 36%;
-  width: 40%;
-  height: 6%;
-  background: var(--line);
-}
-
-.mini-poster { height: 150px; aspect-ratio: 3 / 4; }
-.mini-slide  { width: 82%;    aspect-ratio: 16 / 9; background: var(--sky); }
-.mini-square { height: 120px; aspect-ratio: 1; }
-.mini-story  { height: 170px; aspect-ratio: 9 / 16; }
 
 .no-results {
   color: var(--muted);
@@ -474,7 +484,19 @@ body.home {
   }
 
   .size-tile {
-    width: calc(50% - 8px);       /* two tiles per row */
+    width: 176px;
+  }
+
+  .row {
+    --h: 190px;
+  }
+
+  #tpl-more {
+    --h: 170px;
+  }
+
+  .row-next {
+    display: none;                /* on phones people swipe instead */
   }
 }
 

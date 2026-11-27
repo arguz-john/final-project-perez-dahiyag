@@ -36,7 +36,6 @@
     <!-- ========== MAIN CONTENT ========== -->
     <main class="home-main">
 
-      <!-- Intro -->
       <section class="hero">
         <h1>Design anything. Free, right in your browser.</h1>
         <p class="hero-text">
@@ -56,49 +55,23 @@
         </label>
       </section>
 
-      <!-- Standard sizes: script.js builds these tiles from the PRESETS list -->
+      <!-- Colored size cards: script.js builds them from PRESETS -->
       <section class="block searchable">
         <h2>Start with a size</h2>
-        <div id="quick-start" class="quick-start"></div>
+        <div class="row-wrap"><div id="quick-start" class="row"></div></div>
       </section>
 
-      
-
-      <!-- Template previews -->
+      <!-- Ready-made templates: script.js draws them from TEMPLATES -->
       <section class="block searchable">
-        <div class="section-head">
-          <h2>Templates</h2>
-          <a href="templates.html">See all</a>
-        </div>
-
-        <div class="template-grid">
-          <a class="template-card" href="studio.html?size=poster" data-search="school poster 1200 1600">
-            <div class="template-preview"><div class="mini mini-poster"></div></div>
-            <span class="template-name">School Poster</span>
-            <span class="template-size">1200 × 1600</span>
-          </a>
-
-          <a class="template-card" href="studio.html?size=slide" data-search="presentation slide 1280 720">
-            <div class="template-preview"><div class="mini mini-slide"></div></div>
-            <span class="template-name">Presentation Slide</span>
-            <span class="template-size">1280 × 720</span>
-          </a>
-
-          <a class="template-card" href="studio.html?size=square" data-search="social media post square 1080">
-            <div class="template-preview"><div class="mini mini-square"></div></div>
-            <span class="template-name">Social Media Post</span>
-            <span class="template-size">1080 × 1080</span>
-          </a>
-
-          <a class="template-card" href="studio.html?size=story" data-search="event story 1080 1920">
-            <div class="template-preview"><div class="mini mini-story"></div></div>
-            <span class="template-name">Event Story</span>
-            <span class="template-size">1080 × 1920</span>
-          </a>
-        </div>
+        <h2>Ready-made templates</h2>
+        <div class="row-wrap"><div id="tpl-popular" class="row"></div></div>
       </section>
 
-      <!-- Features -->
+      <section class="block searchable">
+        <h2>Discover more</h2>
+        <div class="row-wrap"><div id="tpl-more" class="row"></div></div>
+      </section>
+
       <section class="block features">
         <h2>Why REAR Studio</h2>
         <div class="feature-list">
