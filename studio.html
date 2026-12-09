@@ -12,6 +12,7 @@
   <header class="topbar">
     <a class="brand" href="index.html">REAR Studio</a>
     <a class="top-link" href="templates.html">Templates</a>
+    <button type="button" id="btn-export" class="btn-export">Export</button>
   </header>
 
   <div class="workspace">
@@ -171,6 +172,21 @@
       </svg>
 
     </main>
+  </div>
+
+  <!-- ========== EXPORT PREVIEW DIALOG (US11) ========== -->
+  <div id="export-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="export-title">
+      <h2 id="export-title">Export design</h2>
+      <p id="export-warning" class="form-error" role="alert" hidden></p>
+      <div id="export-preview-wrap" class="export-preview-wrap" hidden>
+        <img id="export-preview-img" alt="Preview of your design">
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="export-cancel" class="tb-btn">Cancel</button>
+        <button type="button" id="export-confirm" class="btn-apply">Download PNG</button>
+      </div>
+    </div>
   </div>
 
 </body>

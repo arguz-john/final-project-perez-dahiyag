@@ -11,7 +11,8 @@
                       US4-US6 background and pattern,
                       templates opening in the studio,
                       editor (add, select, drag, style text),
-                      US7-US9 shapes, resize, duplicate, layer order
+                      US7-US9 shapes, resize, duplicate, layer order,
+                      US11 preview and download image
    ========================================================= */
 
 (function () {
@@ -303,7 +304,7 @@
 
 
   /* =======================================================
-     3. STUDIO PAGE (US1 to US6)
+     3. STUDIO PAGE (US1 to US12)
      ======================================================= */
   function initStudio() {
     const canvas = document.getElementById("canvas");
@@ -354,7 +355,7 @@
     let canvasDefs = null;   // holds the gradient and the pattern
     let patternRect = null;  // the overlay layer, sits right above the background
 
-    // Remembers the canvas size right now (needed for export in US7).
+    // Remembers the canvas size right now (needed for export in US11).
     // It starts with the size written in studio.html's viewBox.
     const startBox = canvas.viewBox.baseVal;
     let currentSize = { width: startBox.width, height: startBox.height, name: "" };
@@ -496,9 +497,6 @@
     });
 
     // ----- Keeping things visible (AC1.2) -----
-    // Rule 1: an element keeps its RELATIVE position.
-    // Rule 2: if it still ends up outside, push it back in.
-    // For now this handles rectangles. US5 and US6 will extend it.
     function keepElementsInside(oldWidth, oldHeight, newWidth, newHeight) {
       const elements = canvas.querySelectorAll(":scope > :not(#canvas-bg):not(#canvas-pattern):not(#selection-box)");
 
@@ -525,7 +523,6 @@
     }
 
     // ----- US4, US5, US6: background and pattern -----
-    // Small helper: make an SVG element with attributes
     function svgEl(name, attrs) {
       const node = document.createElementNS(SVG_NS, name);
       Object.keys(attrs || {}).forEach(function (key) {
@@ -534,8 +531,6 @@
       return node;
     }
 
-    // Creates the <defs> and the pattern layer once, when the page starts.
-    // Layer order: background, pattern, then your shapes and text on top.
     function setupLayers() {
       canvasDefs = document.getElementById("canvas-defs");
       if (!canvasDefs) {
@@ -567,7 +562,6 @@
         canvasBg.setAttribute("fill", background.color);
       }
 
-      // Show the second color and direction only for gradients
       color2Label.hidden = background.mode !== "gradient";
       directionLabel.hidden = background.mode !== "gradient";
 
@@ -609,9 +603,7 @@
     }
 
     // US5 and US6: pattern overlay and its opacity.
-    // Only the pattern layer gets the opacity, so shapes and text stay clear.
     function renderPattern() {
-      // Remove the old pattern, so a new choice replaces it
       const oldPattern = document.getElementById("canvas-pattern-def");
       if (oldPattern) oldPattern.remove();
 
@@ -622,7 +614,6 @@
       patternRect.setAttribute("width", width);
       patternRect.setAttribute("height", height);
 
-      // Buttons and controls
       patternBox.querySelectorAll("button").forEach(function (button) {
         const isActive = button.dataset.pattern === pattern.type;
         button.classList.toggle("active", isActive);
@@ -638,7 +629,6 @@
         return;
       }
 
-      // The tile grows with the canvas, so patterns look the same at any size
       const tile = Math.max(8, Math.round(Math.min(width, height) / 16));
       const color = pattern.color;
       const def = svgEl("pattern", {
@@ -686,10 +676,6 @@
     }
 
     // ----- Templates: open a ready-made design in the studio -----
-    // The homepage cards link to studio.html?size=poster&template=science-fair
-
-    // "rgba(255,255,255,.18)" -> { hex: "#ffffff", alpha: 0.18 }
-    // (a color input only understands hex, so the opacity is split off)
     function parseColor(value) {
       const m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/.exec(value || "");
       if (!m) return { hex: value || "#000000", alpha: 1 };
@@ -699,14 +685,12 @@
       return { hex: hex, alpha: m[4] === undefined ? 1 : Number(m[4]) };
     }
 
-    // Removes everything on the canvas except the background layers
     function clearCanvasItems() {
       select(null);
       canvas.querySelectorAll(":scope > :not(#canvas-defs):not(#canvas-bg):not(#canvas-pattern):not(#selection-box)")
         .forEach(function (node) { node.remove(); });
     }
 
-    // Draws one template element (rect, circle, star or text) on the canvas
     function drawTemplateElement(e, W, H) {
       const m = Math.min(W, H);
       const x = e.x * W, y = e.y * H;
@@ -734,7 +718,7 @@
           "text-anchor": e.a === "m" ? "middle" : "start",
           "font-family": "system-ui, Arial, sans-serif"
         }, paint));
-        node.textContent = e.v;   // textContent is safe: it is never read as HTML
+        node.textContent = e.v;
       }
 
       if (node) {
@@ -746,10 +730,8 @@
     function loadTemplate(t) {
       const preset = findPreset(t.size);
 
-      // 1. Size
       applySize(preset.width, preset.height, preset.name, preset.id);
 
-      // 2. Background (a list of two colors means a gradient)
       if (Array.isArray(t.bg)) {
         background.mode = "gradient";
         background.color = t.bg[0];
@@ -764,7 +746,6 @@
       directionInput.value = background.direction;
       applyBackground();
 
-      // 3. Pattern
       if (t.pat) {
         const c = parseColor(t.pat.color);
         pattern.type = t.pat.type === "grid" ? "grid" : "dots";
@@ -777,7 +758,6 @@
       }
       renderPattern();
 
-      // 4. Shapes and text
       clearCanvasItems();
       t.els.forEach(function (e) {
         drawTemplateElement(e, preset.width, preset.height);
@@ -797,14 +777,12 @@
 
     function isText(node) { return node && node.tagName.toLowerCase() === "text"; }
 
-    // A color input needs #rrggbb, but templates use short colors like #fff
     function fullHex(c) {
       if (/^#[0-9a-f]{6}$/i.test(c)) return c;
       if (/^#[0-9a-f]{3}$/i.test(c)) return "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3];
       return "#000000";
     }
 
-    // Mouse or finger position -> canvas coordinates
     function svgPoint(e) {
       const pt = canvas.createSVGPoint();
       pt.x = e.clientX;
@@ -812,7 +790,6 @@
       return pt.matrixTransform(canvas.getScreenCTM().inverse());
     }
 
-    // Dashed box around the selected item
     function drawSelection() {
       if (!selected) { selectionBox.setAttribute("display", "none"); return; }
       const b = selected.getBBox(), pad = 8;
@@ -824,7 +801,6 @@
       selectionBox.setAttribute("display", "inline");
     }
 
-    // Fill the toolbar with the selected item's current values
     function select(node) {
       selected = node;
       toolbar.hidden = !node;
@@ -846,7 +822,6 @@
       });
     }
 
-    // One place builds the transform: move (tx, ty) + resize (scale around the center)
     function applyTransform(node) {
       const tx = Number(node.dataset.tx || 0), ty = Number(node.dataset.ty || 0);
       const scale = Number(node.dataset.scale || 1);
@@ -897,7 +872,6 @@
       return pts;
     }
 
-    // group: "shapes" or "icons" decides which panel list the button goes in
     const SHAPES = {
       rectangle:     { group: "shapes", label: "Rectangle", kind: "rect", w: 1.2, h: 0.8, rx: 0.05 },
       square:        { group: "shapes", label: "Square", kind: "rect", w: 0.95, h: 0.95, rx: 0 },
@@ -927,9 +901,6 @@
       banner:        { group: "icons", label: "Banner", points: [[-1, -0.6], [1, -0.6], [0.7, 0], [1, 0.6], [-1, 0.6], [-0.7, 0]] }
     };
 
-    // Makes one shape centered at (cx, cy). r = how big "1" is.
-    // The panel buttons and the canvas use this same function,
-    // so the picture on the button is exactly the shape you get.
     function shapeNode(def, cx, cy, r, attrs) {
       if (def.kind === "rect") {
         return svgEl("rect", Object.assign({
@@ -951,7 +922,7 @@
     function addShape(key) {
       const W = currentSize.width, H = currentSize.height, m = Math.min(W, H);
       const count = canvas.querySelectorAll(".canvas-item").length;
-      const cx = W / 2 + ((count % 5) - 2) * m * 0.05;   // new ones do not hide the old ones
+      const cx = W / 2 + ((count % 5) - 2) * m * 0.05;
       const cy = H / 2 + ((count % 5) - 2) * m * 0.05;
       const node = shapeNode(SHAPES[key], cx, cy, m * 0.12,
         { class: "canvas-item", fill: "#2f7bff", "data-shape": key });
@@ -959,7 +930,6 @@
       select(node);
     }
 
-    // The panel shows the real shapes, not words
     function buildShapePanel() {
       Object.keys(SHAPES).forEach(function (key) {
         const def = SHAPES[key];
@@ -978,7 +948,7 @@
       });
     }
 
-    // US11/US12: add text, with a size that fits the canvas
+    // US10: add text, with a size that fits the canvas
     function addText(kind) {
       const W = currentSize.width, H = currentSize.height, m = Math.min(W, H);
       const k = {
@@ -996,7 +966,7 @@
       canvas.insertBefore(node, selectionBox);
       select(node);
       tb.text.focus();
-      tb.text.select();   // typing replaces the sample text
+      tb.text.select();
     }
 
     function initEditor() {
@@ -1007,7 +977,6 @@
       });
       canvas.appendChild(selectionBox);
 
-      // Tool tabs
       const tabs = document.querySelectorAll("[data-tool]");
       tabs.forEach(function (tab) {
         tab.addEventListener("click", function () {
@@ -1020,17 +989,15 @@
 
       buildShapePanel();
 
-      // US7: resize. US9: layer order.
       tb.scale.addEventListener("input", function () {
         if (!selected) return;
         selected.dataset.scale = Number(tb.scale.value) / 100;
         applyTransform(selected);
       });
       document.getElementById("tb-front").addEventListener("click", function () {
-        if (selected) canvas.insertBefore(selected, selectionBox);   // last = on top
+        if (selected) canvas.insertBefore(selected, selectionBox);
       });
       document.getElementById("tb-back").addEventListener("click", function () {
-        // right above the background and pattern layers = at the bottom
         if (selected) canvas.insertBefore(selected, patternRect.nextSibling);
       });
 
@@ -1038,7 +1005,7 @@
         b.addEventListener("click", function () { addText(b.dataset.kind); });
       });
 
-      // Click to select, drag to move
+      // US12: Click to select, drag to move
       canvas.addEventListener("pointerdown", function (e) {
         const item = e.target.closest(".canvas-item");
         if (!item) { select(null); return; }
@@ -1062,7 +1029,6 @@
         if (isText(e.target)) { tb.text.focus(); tb.text.select(); }
       });
 
-      // Toolbar: every change shows on the canvas right away
       tb.text.addEventListener("input", function () {
         if (!isText(selected)) return;
         selected.textContent = tb.text.value;
@@ -1097,7 +1063,6 @@
       tb.align.addEventListener("click", function (e) {
         const button = e.target.closest("button");
         if (!button || !isText(selected)) return;
-        // Move x so the text does not jump when the alignment changes
         const b = selected.getBBox();
         const x = { start: b.x, middle: b.x + b.width / 2, end: b.x + b.width }[button.dataset.align];
         selected.setAttribute("x", x);
@@ -1125,15 +1090,114 @@
       });
     }
 
+    // ----- US11: preview and download image -----
+    function initExport() {
+      const exportBtn = document.getElementById("btn-export");
+      const modal = document.getElementById("export-modal");
+      const warningEl = document.getElementById("export-warning");
+      const previewWrap = document.getElementById("export-preview-wrap");
+      const previewImg = document.getElementById("export-preview-img");
+      const cancelBtn = document.getElementById("export-cancel");
+      const confirmBtn = document.getElementById("export-confirm");
+
+      if (!exportBtn || !modal) return;
+
+      let exportDataUrl = "";
+
+      function closeModal() {
+        modal.hidden = true;
+        exportDataUrl = "";
+      }
+
+      function renderCanvasToPng(callback) {
+        const clone = canvas.cloneNode(true);
+        const sel = clone.querySelector("#selection-box");
+        if (sel) sel.remove();
+
+        clone.setAttribute("xmlns", SVG_NS);
+        clone.setAttribute("width", currentSize.width);
+        clone.setAttribute("height", currentSize.height);
+
+        const svgString = new XMLSerializer().serializeToString(clone);
+        const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(svgBlob);
+        const img = new Image();
+
+        img.onload = function () {
+          const out = document.createElement("canvas");
+          out.width = currentSize.width;
+          out.height = currentSize.height;
+          const ctx = out.getContext("2d");
+          ctx.drawImage(img, 0, 0, out.width, out.height);
+          URL.revokeObjectURL(url);
+          callback(out.toDataURL("image/png"));
+        };
+
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          callback("");
+        };
+
+        img.src = url;
+      }
+
+      exportBtn.addEventListener("click", function () {
+        select(null);
+        const hasItems = canvas.querySelectorAll(".canvas-item").length > 0;
+
+        modal.hidden = false;
+        exportDataUrl = "";
+
+        if (!hasItems) {
+          warningEl.textContent = "Your canvas is empty. Add text, a shape, or an icon before exporting.";
+          warningEl.hidden = false;
+          previewWrap.hidden = true;
+          confirmBtn.disabled = true;
+          return;
+        }
+
+        warningEl.hidden = true;
+        previewWrap.hidden = true;
+        confirmBtn.disabled = true;
+
+        renderCanvasToPng(function (dataUrl) {
+          if (!dataUrl) {
+            warningEl.textContent = "Could not generate a preview right now. Please try again.";
+            warningEl.hidden = false;
+            return;
+          }
+          exportDataUrl = dataUrl;
+          previewImg.src = dataUrl;
+          previewWrap.hidden = false;
+          confirmBtn.disabled = false;
+        });
+      });
+
+      confirmBtn.addEventListener("click", function () {
+        if (!exportDataUrl) return;
+        const link = document.createElement("a");
+        link.href = exportDataUrl;
+        link.download = "rear-studio-design.png";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        closeModal();
+      });
+
+      cancelBtn.addEventListener("click", closeModal);
+      modal.addEventListener("click", function (e) {
+        if (e.target === modal) closeModal();
+      });
+    }
+
     // ----- Startup -----
     buildPresetButtons();
     setupLayers();
     initBackgroundControls();
     initPatternControls();
     initEditor();
+    initExport();
 
-    // If the page was opened from the homepage (studio.html?size=poster),
-    // use that size. Otherwise use the default.
     const params = new URLSearchParams(window.location.search);
     const template = TEMPLATES.find(function (t) { return t.id === params.get("template"); });
     const startPreset = (template && findPreset(template.size)) ||
@@ -1141,12 +1205,10 @@
 
     applySize(startPreset.width, startPreset.height, startPreset.name, startPreset.id);
 
-    // Opened from a template card on the homepage: draw that template
     if (template) {
       loadTemplate(template);
     }
 
-    // The homepage "Custom size" card opens studio.html?size=custom
     if (params.get("size") === "custom") {
       widthInput.focus();
     }
@@ -1155,8 +1217,6 @@
 
   /* =======================================================
      2b. THEME (light / dark / system) AND STAR BACKGROUND
-     Both run on every page. The theme is saved in the browser,
-     so it stays the same when you go to another page.
      ======================================================= */
   function initTheme() {
     const KEY = "rear-theme";
@@ -1172,7 +1232,6 @@
     try { choice = localStorage.getItem(KEY) || "system"; } catch (e) { /* storage blocked */ }
     if (!OPTIONS.some(function (o) { return o.id === choice; })) choice = "system";
 
-    // The switch sits in the studio top bar, or floats at the top right
     const box = el("div", "theme-switch");
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", "Color theme");
@@ -1196,7 +1255,7 @@
 
     function apply() {
       const mode = choice === "system" ? (query.matches ? "dark" : "light") : choice;
-      root.dataset.mode = mode;       // CSS uses this: "light" or "dark"
+      root.dataset.mode = mode;
       root.dataset.theme = choice;
       buttons.forEach(function (b) {
         b.setAttribute("aria-pressed", String(b.dataset.theme === choice));
@@ -1204,13 +1263,10 @@
       document.dispatchEvent(new CustomEvent("rear-theme"));
     }
 
-    // "Auto" follows the device when its setting changes
     if (query.addEventListener) query.addEventListener("change", apply);
     apply();
   }
 
-  // Twinkling, glowing stars behind the page. They blink, drift slowly,
-  // glow brighter near the mouse or finger, and sometimes a star shoots by.
   function initStars() {
     const cv = el("canvas");
     cv.id = "star-field";
@@ -1239,8 +1295,8 @@
           x: Math.random() * W, y: Math.random() * H,
           r: 0.6 + Math.random() * 1.5,
           phase: Math.random() * Math.PI * 2,
-          speed: 0.6 + Math.random() * 1.6,     // how fast it blinks
-          drift: 0.01 + Math.random() * 0.04,   // how fast it floats up
+          speed: 0.6 + Math.random() * 1.6,
+          drift: 0.01 + Math.random() * 0.04,
           c: Math.floor(Math.random() * 3)
         });
       }
@@ -1254,7 +1310,6 @@
       cv.width = W * dpr;
       cv.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // Phones change height while scrolling; only rebuild for real changes
       if (!stars.length || W !== oldW || Math.abs(H - oldH) > 120) build();
       if (reduce.matches) draw(0);
     }
@@ -1267,17 +1322,17 @@
         const tw = 0.5 + 0.5 * Math.sin(t / 1000 * s.speed + s.phase);
         const dx = s.x - pointer.x, dy = s.y - pointer.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const near = dist < 150 ? 1 - dist / 150 : 0;       // 1 = right under the pointer
+        const near = dist < 150 ? 1 - dist / 150 : 0;
         const a = Math.min(1, (0.2 + 0.8 * tw * tw + near * 0.6) * pal.strength);
         const r = s.r * (0.8 + 0.5 * tw + near * 1.2);
         const col = pal.colors[s.c];
 
-        ctx.fillStyle = "rgba(" + col + "," + (a * 0.18).toFixed(3) + ")";   // soft glow
+        ctx.fillStyle = "rgba(" + col + "," + (a * 0.18).toFixed(3) + ")";
         ctx.beginPath(); ctx.arc(s.x, s.y, r * 4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(" + col + "," + a.toFixed(3) + ")";            // bright core
+        ctx.fillStyle = "rgba(" + col + "," + a.toFixed(3) + ")";
         ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
 
-        if ((s.r > 1.5 && tw > 0.6) || near > 0.5) {                          // little sparkle cross
+        if ((s.r > 1.5 && tw > 0.6) || near > 0.5) {
           const len = r * 5;
           ctx.strokeStyle = "rgba(" + col + "," + (a * 0.8).toFixed(3) + ")";
           ctx.lineWidth = 1;
@@ -1325,7 +1380,6 @@
       raf = requestAnimationFrame(loop);
     }
 
-    // Starts the animation, or draws one still frame when it should not move
     function start() {
       cancelAnimationFrame(raf);
       if (reduce.matches || document.hidden) { draw(0); return; }
@@ -1335,10 +1389,10 @@
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", function (e) { pointer.x = e.clientX; pointer.y = e.clientY; }, { passive: true });
     window.addEventListener("pointerup", function (e) {
-      if (e.pointerType !== "mouse") { pointer.x = pointer.y = -9999; }   // finger lifted
+      if (e.pointerType !== "mouse") { pointer.x = pointer.y = -9999; }
     });
     document.addEventListener("pointerleave", function () { pointer.x = pointer.y = -9999; });
-    document.addEventListener("visibilitychange", start);   // pause in background tabs
+    document.addEventListener("visibilitychange", start);
     document.addEventListener("rear-theme", start);
     if (reduce.addEventListener) reduce.addEventListener("change", start);
 
