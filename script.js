@@ -5,7 +5,7 @@
 
    1. Shared size list (PRESETS)
    2. Homepage: size tiles + search
-   3. Studio page: US1 canvas size presets
+   3. Studio page: US1 presets, US2 custom size, US3 orientation
    ========================================================= */
 
 (function () {
@@ -211,7 +211,7 @@
     // One colored card per size, plus a "Custom size" card
     PRESETS.concat([{ id: "custom", name: "Custom size", custom: true }]).forEach(function (p, i) {
       const tile = el("a", "size-tile");
-      tile.href = p.custom ? "studio.html" : "studio.html?size=" + p.id;
+      tile.href = p.custom ? "studio.html?size=custom" : "studio.html?size=" + p.id;
       tile.dataset.search = (p.custom ? "custom size your own" : p.name + " " + p.width + " " + p.height).toLowerCase();
       tile.style.setProperty("--tint", tints[i % tints.length]);
 
@@ -268,13 +268,27 @@
 
 
   /* =======================================================
-     3. STUDIO PAGE (US1)
+     3. STUDIO PAGE (US1, US2, US3)
      ======================================================= */
   function initStudio() {
     const canvas = document.getElementById("canvas");
     const canvasBg = document.getElementById("canvas-bg");
     const presetBox = document.getElementById("preset-buttons");
     const sizeLabel = document.getElementById("size-label");
+
+    // US2: custom size form
+    const customForm = document.getElementById("custom-size-form");
+    const widthInput = document.getElementById("custom-width");
+    const heightInput = document.getElementById("custom-height");
+    const customError = document.getElementById("custom-error");
+
+    // US3: orientation buttons
+    const orientationBox = document.getElementById("orientation-buttons");
+    const orientationNote = document.getElementById("orientation-note");
+
+    // Limits for custom sizes (US2)
+    const MIN_SIZE = 100;
+    const MAX_SIZE = 5000;
 
     // Remembers the canvas size right now (needed for export in US7).
     // It starts with the size written in studio.html's viewBox.
@@ -299,7 +313,7 @@
     }
 
     // ----- ONE "apply size" job. Every size change goes through here. -----
-    // US2 (custom size) will call it too. presetId is optional.
+    // US2 (custom size) and US3 (orientation) call it too. presetId is optional.
     function applySize(width, height, name, presetId) {
       const oldWidth = currentSize.width;
       const oldHeight = currentSize.height;
@@ -326,7 +340,93 @@
 
       // 6. Remember the new size
       currentSize = { width: width, height: height, name: name };
+
+      // 7. Keep the custom inputs, orientation buttons and error in sync
+      widthInput.value = width;
+      heightInput.value = height;
+      clearCustomError();
+      updateOrientationButtons();
     }
+
+    // ----- US2: custom size -----
+    function showCustomError(message) {
+      customError.textContent = message;
+      customError.hidden = false;
+      widthInput.setAttribute("aria-invalid", "true");
+      heightInput.setAttribute("aria-invalid", "true");
+    }
+
+    function clearCustomError() {
+      customError.textContent = "";
+      customError.hidden = true;
+      widthInput.removeAttribute("aria-invalid");
+      heightInput.removeAttribute("aria-invalid");
+    }
+
+    // Returns an error message, or "" if the size is fine
+    function checkCustomSize() {
+      if (widthInput.validity.badInput || heightInput.validity.badInput) {
+        return "Use numbers only for width and height.";
+      }
+      const w = widthInput.value.trim();
+      const h = heightInput.value.trim();
+      if (w === "" || h === "") {
+        return "Enter both a width and a height.";
+      }
+      const width = Number(w);
+      const height = Number(h);
+      if (!Number.isInteger(width) || !Number.isInteger(height)) {
+        return "Use whole numbers only (no decimals).";
+      }
+      if (width < MIN_SIZE || height < MIN_SIZE) {
+        return "The smallest size is " + MIN_SIZE + " × " + MIN_SIZE + " px.";
+      }
+      if (width > MAX_SIZE || height > MAX_SIZE) {
+        return "The largest size is " + MAX_SIZE + " × " + MAX_SIZE + " px.";
+      }
+      return "";
+    }
+
+    customForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      const message = checkCustomSize();
+      if (message) {
+        // Wrong input: show the error and leave the canvas as it is (AC1)
+        showCustomError(message);
+        return;
+      }
+      applySize(Number(widthInput.value), Number(heightInput.value), "Custom");
+    });
+
+    // ----- US3: portrait / landscape -----
+    function getOrientation() {
+      if (currentSize.height > currentSize.width) return "portrait";
+      if (currentSize.width > currentSize.height) return "landscape";
+      return "square";
+    }
+
+    function updateOrientationButtons() {
+      const current = getOrientation();
+      orientationBox.querySelectorAll("button").forEach(function (button) {
+        const isActive = button.dataset.orientation === current;
+        button.classList.toggle("active", isActive);
+        button.setAttribute("aria-pressed", String(isActive));
+      });
+      orientationNote.hidden = current !== "square";
+    }
+
+    orientationBox.addEventListener("click", function (event) {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const wanted = button.dataset.orientation;
+
+      // A square looks the same both ways, so there is nothing to swap
+      if (getOrientation() === "square" || wanted === getOrientation()) return;
+
+      // Swap width and height. The size no longer matches a preset, so no
+      // preset is highlighted. keepElementsInside() keeps items visible.
+      applySize(currentSize.height, currentSize.width, currentSize.name);
+    });
 
     // ----- Keeping things visible (AC1.2) -----
     // Rule 1: an element keeps its RELATIVE position.
@@ -366,6 +466,11 @@
     const startPreset = findPreset(params.get("size")) || findPreset(DEFAULT_PRESET_ID);
 
     applySize(startPreset.width, startPreset.height, startPreset.name, startPreset.id);
+
+    // The homepage "Custom size" card opens studio.html?size=custom
+    if (params.get("size") === "custom") {
+      widthInput.focus();
+    }
   }
 
 

@@ -653,3 +653,92 @@ body.home {
     max-height: 60vh;
   }
 }
+
+
+/* =========================================================
+   4. CUSTOM SIZE (US2) AND ORIENTATION (US3)
+   ========================================================= */
+
+.size-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.size-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.size-inputs input {
+  width: 100%;
+  padding: 9px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.size-inputs input[aria-invalid="true"] {
+  border-color: #c62828;
+}
+
+.btn-apply {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background: var(--blue);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-apply:hover {
+  background: var(--navy);
+}
+
+.form-error {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #c62828;
+}
+
+.orientation-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.orientation-buttons button {
+  flex: 1;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.orientation-buttons button:hover {
+  border-color: var(--blue);
+  background: var(--sky);
+}
+
+.orientation-buttons button.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+#orientation-note {
+  margin-top: 10px;
+}
