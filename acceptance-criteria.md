@@ -1,3 +1,8 @@
+### Feature: Workspace Setup
+## US1, US2 & US3: Select a standard canvas size, enter custom dimensions, and switch between portrait and landscape
+- AC1: Given I open the canvas size controls, when I select a standard size preset or enter custom width and height values (minimum 100px), then the canvas and size label update immediately to the new dimensions without removing existing items, while invalid custom dimensions (empty, non-numeric, or below 100px) show an error message and leave the canvas unchanged.
+- AC2: Given a canvas is open with a design on it, when I switch between portrait and landscape, then the canvas width and height swap immediately and the existing items remain visible on the canvas.
+
 ### Feature: Background Customization
 ## US3, US4 & US5: Apply solid/gradient backgrounds and pattern overlays with adjustable opacity
 - AC1: Given I open the background and pattern controls, when I pick a solid color, gradient, or pattern style (such as Dots, Grid, or Stripes), then the canvas background updates immediately and replaces any prior base style or overlay, while choosing "None" removes the pattern.
