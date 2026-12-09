@@ -8,7 +8,8 @@
    3. Studio page: US1 presets, US2 custom size, US3 orientation,
                       US4-US6 background and pattern,
                       templates opening in the studio,
-                      editor (add, select, drag, style text)
+                      editor (add, select, drag, style text),
+                      US7-US9 shapes, resize, duplicate, layer order
    ========================================================= */
 
 (function () {
@@ -764,7 +765,7 @@
       text: document.getElementById("tb-text"), font: document.getElementById("tb-font"),
       size: document.getElementById("tb-size"), color: document.getElementById("tb-color"),
       bold: document.getElementById("tb-bold"), italic: document.getElementById("tb-italic"),
-      align: document.getElementById("tb-align")
+      align: document.getElementById("tb-align"), scale: document.getElementById("tb-scale")
     };
     let selected = null;
     let selectionBox = null;
@@ -806,7 +807,9 @@
       if (!node) return;
       const text = isText(node);
       toolbar.querySelectorAll(".text-only").forEach(function (n) { n.hidden = !text; });
+      toolbar.querySelectorAll(".shape-only").forEach(function (n) { n.hidden = text; });
       tb.color.value = fullHex(node.getAttribute("fill"));
+      tb.scale.value = Math.round(Number(node.dataset.scale || 1) * 100);
       if (!text) return;
       tb.text.value = node.textContent;
       tb.font.value = node.getAttribute("font-family") || tb.font.options[0].value;
@@ -818,11 +821,136 @@
       });
     }
 
+    // One place builds the transform: move (tx, ty) + resize (scale around the center)
+    function applyTransform(node) {
+      const tx = Number(node.dataset.tx || 0), ty = Number(node.dataset.ty || 0);
+      const scale = Number(node.dataset.scale || 1);
+      let t = "translate(" + tx + " " + ty + ")";
+      if (scale !== 1) {
+        const b = node.getBBox();
+        const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+        t += " translate(" + cx + " " + cy + ") scale(" + scale + ") translate(" + (-cx) + " " + (-cy) + ")";
+      }
+      node.setAttribute("transform", t);
+      drawSelection();
+    }
+
     function setOffset(node, x, y) {
       node.dataset.tx = x;
       node.dataset.ty = y;
-      node.setAttribute("transform", "translate(" + x + " " + y + ")");
-      drawSelection();
+      applyTransform(node);
+    }
+
+    // US7: shapes and icons. Points run from -1 to 1 and are scaled to the canvas.
+    function regular(n, turn) {
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = Math.PI * 2 * i / n - Math.PI / 2 + (turn || 0);
+        pts.push([Math.cos(a), Math.sin(a)]);
+      }
+      return pts;
+    }
+
+    function starShape(n, inner) {
+      const pts = [];
+      for (let i = 0; i < n * 2; i++) {
+        const a = Math.PI * i / n - Math.PI / 2, d = i % 2 ? inner : 1;
+        pts.push([d * Math.cos(a), d * Math.sin(a)]);
+      }
+      return pts;
+    }
+
+    function heartPoints() {
+      const pts = [];
+      for (let i = 0; i < 48; i++) {
+        const t = Math.PI * 2 * i / 48;
+        pts.push([
+          16 * Math.pow(Math.sin(t), 3) / 17,
+          -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17
+        ]);
+      }
+      return pts;
+    }
+
+    // group: "shapes" or "icons" decides which panel list the button goes in
+    const SHAPES = {
+      rectangle:     { group: "shapes", label: "Rectangle", kind: "rect", w: 1.2, h: 0.8, rx: 0.05 },
+      square:        { group: "shapes", label: "Square", kind: "rect", w: 0.95, h: 0.95, rx: 0 },
+      rounded:       { group: "shapes", label: "Rounded rectangle", kind: "rect", w: 1.2, h: 0.8, rx: 0.3 },
+      circle:        { group: "shapes", label: "Circle", kind: "circle" },
+      ellipse:       { group: "shapes", label: "Ellipse", kind: "ellipse", rx: 1, ry: 0.65 },
+      triangle:      { group: "shapes", label: "Triangle", points: [[0, -1], [1, 0.8], [-1, 0.8]] },
+      rtriangle:     { group: "shapes", label: "Right triangle", points: [[-0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]] },
+      diamond:       { group: "shapes", label: "Diamond", points: [[0, -1], [0.8, 0], [0, 1], [-0.8, 0]] },
+      pentagon:      { group: "shapes", label: "Pentagon", points: regular(5) },
+      hexagon:       { group: "shapes", label: "Hexagon", points: regular(6, Math.PI / 6) },
+      octagon:       { group: "shapes", label: "Octagon", points: regular(8, Math.PI / 8) },
+      trapezoid:     { group: "shapes", label: "Trapezoid", points: [[-0.5, -0.7], [0.5, -0.7], [1, 0.7], [-1, 0.7]] },
+      parallelogram: { group: "shapes", label: "Parallelogram", points: [[-0.5, -0.7], [1, -0.7], [0.5, 0.7], [-1, 0.7]] },
+      star:          { group: "shapes", label: "Star", points: starShape(5, 0.45) },
+      star6:         { group: "shapes", label: "6-point star", points: starShape(6, 0.55) },
+      burst:         { group: "shapes", label: "Burst", points: starShape(12, 0.75) },
+      cross:         { group: "shapes", label: "Cross", points: [[-0.33, -1], [0.33, -1], [0.33, -0.33], [1, -0.33], [1, 0.33], [0.33, 0.33], [0.33, 1], [-0.33, 1], [-0.33, 0.33], [-1, 0.33], [-1, -0.33], [-0.33, -0.33]] },
+      heart:         { group: "icons", label: "Heart", points: heartPoints() },
+      arrow:         { group: "icons", label: "Arrow right", points: [[-1, -0.3], [0.2, -0.3], [0.2, -0.8], [1, 0], [0.2, 0.8], [0.2, 0.3], [-1, 0.3]] },
+      arrowleft:     { group: "icons", label: "Arrow left", points: [[1, -0.3], [-0.2, -0.3], [-0.2, -0.8], [-1, 0], [-0.2, 0.8], [-0.2, 0.3], [1, 0.3]] },
+      arrowup:       { group: "icons", label: "Arrow up", points: [[-0.3, 1], [-0.3, -0.2], [-0.8, -0.2], [0, -1], [0.8, -0.2], [0.3, -0.2], [0.3, 1]] },
+      chevron:       { group: "icons", label: "Chevron", points: [[-0.6, -1], [0.2, -1], [1, 0], [0.2, 1], [-0.6, 1], [0.2, 0]] },
+      bolt:          { group: "icons", label: "Lightning", points: [[0.2, -1], [-0.7, 0.15], [-0.05, 0.15], [-0.2, 1], [0.7, -0.2], [0.05, -0.2]] },
+      check:         { group: "icons", label: "Check mark", points: [[-1, 0.1], [-0.7, -0.2], [-0.3, 0.2], [0.7, -0.8], [1, -0.5], [-0.3, 0.8]] },
+      speech:        { group: "icons", label: "Speech bubble", points: [[-1, -0.7], [1, -0.7], [1, 0.4], [0.1, 0.4], [-0.5, 0.95], [-0.4, 0.4], [-1, 0.4]] },
+      banner:        { group: "icons", label: "Banner", points: [[-1, -0.6], [1, -0.6], [0.7, 0], [1, 0.6], [-1, 0.6], [-0.7, 0]] }
+    };
+
+    // Makes one shape centered at (cx, cy). r = how big "1" is.
+    // The panel buttons and the canvas use this same function,
+    // so the picture on the button is exactly the shape you get.
+    function shapeNode(def, cx, cy, r, attrs) {
+      if (def.kind === "rect") {
+        return svgEl("rect", Object.assign({
+          x: cx - def.w * r, y: cy - def.h * r, width: def.w * 2 * r, height: def.h * 2 * r, rx: def.rx * r
+        }, attrs));
+      }
+      if (def.kind === "circle") {
+        return svgEl("circle", Object.assign({ cx: cx, cy: cy, r: r }, attrs));
+      }
+      if (def.kind === "ellipse") {
+        return svgEl("ellipse", Object.assign({ cx: cx, cy: cy, rx: def.rx * r, ry: def.ry * r }, attrs));
+      }
+      const pts = def.points.map(function (p) {
+        return (cx + p[0] * r).toFixed(1) + "," + (cy + p[1] * r).toFixed(1);
+      }).join(" ");
+      return svgEl("polygon", Object.assign({ points: pts }, attrs));
+    }
+
+    function addShape(key) {
+      const W = currentSize.width, H = currentSize.height, m = Math.min(W, H);
+      const count = canvas.querySelectorAll(".canvas-item").length;
+      const cx = W / 2 + ((count % 5) - 2) * m * 0.05;   // new ones do not hide the old ones
+      const cy = H / 2 + ((count % 5) - 2) * m * 0.05;
+      const node = shapeNode(SHAPES[key], cx, cy, m * 0.12,
+        { class: "canvas-item", fill: "#2f7bff", "data-shape": key });
+      canvas.insertBefore(node, selectionBox);
+      select(node);
+    }
+
+    // The panel shows the real shapes, not words
+    function buildShapePanel() {
+      Object.keys(SHAPES).forEach(function (key) {
+        const def = SHAPES[key];
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "add-shape";
+        button.title = def.label;
+        button.setAttribute("aria-label", "Add " + def.label);
+
+        const icon = svgEl("svg", { viewBox: "-1.15 -1.15 2.3 2.3", "aria-hidden": "true" });
+        icon.appendChild(shapeNode(def, 0, 0, 1, { fill: "currentColor" }));
+        button.appendChild(icon);
+
+        button.addEventListener("click", function () { addShape(key); });
+        document.getElementById("grid-" + def.group).appendChild(button);
+      });
     }
 
     // US11/US12: add text, with a size that fits the canvas
@@ -863,6 +991,22 @@
             p.hidden = p.dataset.panel !== tab.dataset.tool;
           });
         });
+      });
+
+      buildShapePanel();
+
+      // US7: resize. US9: layer order.
+      tb.scale.addEventListener("input", function () {
+        if (!selected) return;
+        selected.dataset.scale = Number(tb.scale.value) / 100;
+        applyTransform(selected);
+      });
+      document.getElementById("tb-front").addEventListener("click", function () {
+        if (selected) canvas.insertBefore(selected, selectionBox);   // last = on top
+      });
+      document.getElementById("tb-back").addEventListener("click", function () {
+        // right above the background and pattern layers = at the bottom
+        if (selected) canvas.insertBefore(selected, patternRect.nextSibling);
       });
 
       document.querySelectorAll(".add-text").forEach(function (b) {

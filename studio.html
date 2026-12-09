@@ -22,6 +22,7 @@
       <div class="tool-tabs" role="tablist">
         <button type="button" class="tool-tab active" data-tool="size">Size</button>
         <button type="button" class="tool-tab" data-tool="background">Background</button>
+        <button type="button" class="tool-tab" data-tool="elements">Elements</button>
         <button type="button" class="tool-tab" data-tool="text">Text</button>
       </div>
 
@@ -103,6 +104,19 @@
         </section>
       </div>
 
+      <!-- ELEMENTS (US7, US8, US9): script.js draws one button per shape -->
+      <div class="tool-panel" data-panel="elements" hidden>
+        <section class="control-group">
+          <h2>Shapes</h2>
+          <div id="grid-shapes" class="shape-grid"></div>
+        </section>
+        <section class="control-group">
+          <h2>Icons</h2>
+          <div id="grid-icons" class="shape-grid"></div>
+          <p class="placeholder-note">Click a shape to add it. Select it on the canvas to recolor, resize, copy or change its layer.</p>
+        </section>
+      </div>
+
       <!-- TEXT -->
       <div class="tool-panel" data-panel="text" hidden>
         <section class="control-group">
@@ -134,6 +148,11 @@
         </select>
         <input type="number" id="tb-size" class="text-only tb-num" min="8" max="1000" aria-label="Font size">
         <input type="color" id="tb-color" class="tb-color" aria-label="Color">
+        <label class="shape-only tb-scale">Size
+          <input type="range" id="tb-scale" min="20" max="400" value="100" aria-label="Resize">
+        </label>
+        <button type="button" id="tb-front" class="tb-btn" aria-label="Bring to front">Front</button>
+        <button type="button" id="tb-back" class="tb-btn" aria-label="Send to back">Back</button>
         <button type="button" id="tb-bold" class="text-only tb-btn" aria-label="Bold"><b>B</b></button>
         <button type="button" id="tb-italic" class="text-only tb-btn" aria-label="Italic"><i>I</i></button>
         <span id="tb-align" class="text-only tb-group">
