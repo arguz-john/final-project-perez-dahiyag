@@ -5,6 +5,8 @@
 
    1. Shared size list (PRESETS)
    2. Homepage: size tiles + search
+   2b. Theme switch (light / dark / system) + twinkling stars
+       background. Runs on every page.
    3. Studio page: US1 presets, US2 custom size, US3 orientation,
                       US4-US6 background and pattern,
                       templates opening in the studio,
@@ -177,15 +179,37 @@
     return node;
   }
 
-  // Adds the round "next" arrow that scrolls a row sideways
+  // Adds round "back" and "next" arrows that scroll a row sideways.
+  // An arrow hides itself when there is nothing more in that direction.
   function addScroller(row) {
-    const btn = el("button", "row-next", "\u203A");
-    btn.type = "button";
-    btn.setAttribute("aria-label", "Scroll right");
-    btn.addEventListener("click", function () {
+    const wrap = row.parentNode;
+    const prev = el("button", "row-arrow row-prev", "\u2039");
+    const next = el("button", "row-arrow row-next", "\u203A");
+    prev.type = "button";
+    next.type = "button";
+    prev.setAttribute("aria-label", "Scroll left");
+    next.setAttribute("aria-label", "Scroll right");
+
+    prev.addEventListener("click", function () {
+      row.scrollBy({ left: -row.clientWidth * 0.8, behavior: "smooth" });
+    });
+    next.addEventListener("click", function () {
       row.scrollBy({ left: row.clientWidth * 0.8, behavior: "smooth" });
     });
-    row.parentNode.appendChild(btn);
+
+    function update() {
+      const max = row.scrollWidth - row.clientWidth;
+      prev.hidden = row.scrollLeft <= 4;
+      next.hidden = row.scrollLeft >= max - 4;
+    }
+    row.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    window.addEventListener("load", update);
+    window.addEventListener("rear-rows-changed", update);   // search hides/shows cards
+
+    wrap.appendChild(prev);
+    wrap.appendChild(next);
+    update();
   }
 
   // Fills one row with template cards
@@ -273,6 +297,7 @@
       });
 
       noResults.hidden = query === "" || matches > 0;
+      window.dispatchEvent(new Event("rear-rows-changed"));
     });
   }
 
@@ -1129,8 +1154,205 @@
 
 
   /* =======================================================
+     2b. THEME (light / dark / system) AND STAR BACKGROUND
+     Both run on every page. The theme is saved in the browser,
+     so it stays the same when you go to another page.
+     ======================================================= */
+  function initTheme() {
+    const KEY = "rear-theme";
+    const root = document.documentElement;
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const OPTIONS = [
+      { id: "light",  label: "\u2600 Light", title: "Light mode" },
+      { id: "dark",   label: "\u263E Dark",  title: "Dark mode" },
+      { id: "system", label: "Auto",         title: "Match my device" }
+    ];
+
+    let choice = "system";
+    try { choice = localStorage.getItem(KEY) || "system"; } catch (e) { /* storage blocked */ }
+    if (!OPTIONS.some(function (o) { return o.id === choice; })) choice = "system";
+
+    // The switch sits in the studio top bar, or floats at the top right
+    const box = el("div", "theme-switch");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Color theme");
+    const topbar = document.querySelector(".topbar");
+    if (!topbar) box.classList.add("theme-float");
+
+    const buttons = OPTIONS.map(function (o) {
+      const b = el("button", "", o.label);
+      b.type = "button";
+      b.title = o.title;
+      b.dataset.theme = o.id;
+      b.addEventListener("click", function () {
+        choice = o.id;
+        try { localStorage.setItem(KEY, choice); } catch (e) { /* ignore */ }
+        apply();
+      });
+      box.appendChild(b);
+      return b;
+    });
+    (topbar || document.body).appendChild(box);
+
+    function apply() {
+      const mode = choice === "system" ? (query.matches ? "dark" : "light") : choice;
+      root.dataset.mode = mode;       // CSS uses this: "light" or "dark"
+      root.dataset.theme = choice;
+      buttons.forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.theme === choice));
+      });
+      document.dispatchEvent(new CustomEvent("rear-theme"));
+    }
+
+    // "Auto" follows the device when its setting changes
+    if (query.addEventListener) query.addEventListener("change", apply);
+    apply();
+  }
+
+  // Twinkling, glowing stars behind the page. They blink, drift slowly,
+  // glow brighter near the mouse or finger, and sometimes a star shoots by.
+  function initStars() {
+    const cv = el("canvas");
+    cv.id = "star-field";
+    cv.setAttribute("aria-hidden", "true");
+    document.body.insertBefore(cv, document.body.firstChild);
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const PALETTE = {
+      dark:  { colors: ["255,255,255", "190,215,255", "255,226,150"], strength: 1 },
+      light: { colors: ["29,95,214", "47,123,255", "240,160,20"], strength: 0.75 }
+    };
+    let W = 0, H = 0, stars = [], shooter = null, nextShot = 3000, raf = 0;
+    const pointer = { x: -9999, y: -9999 };
+
+    function mode() {
+      return document.documentElement.dataset.mode === "dark" ? "dark" : "light";
+    }
+
+    function build() {
+      const count = Math.max(40, Math.min(150, Math.round(W * H / 9000)));
+      stars = [];
+      for (let i = 0; i < count; i++) {
+        stars.push({
+          x: Math.random() * W, y: Math.random() * H,
+          r: 0.6 + Math.random() * 1.5,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.6 + Math.random() * 1.6,     // how fast it blinks
+          drift: 0.01 + Math.random() * 0.04,   // how fast it floats up
+          c: Math.floor(Math.random() * 3)
+        });
+      }
+    }
+
+    function resize() {
+      const oldW = W, oldH = H;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      cv.width = W * dpr;
+      cv.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Phones change height while scrolling; only rebuild for real changes
+      if (!stars.length || W !== oldW || Math.abs(H - oldH) > 120) build();
+      if (reduce.matches) draw(0);
+    }
+
+    function draw(t) {
+      const pal = PALETTE[mode()];
+      ctx.clearRect(0, 0, W, H);
+
+      stars.forEach(function (s) {
+        const tw = 0.5 + 0.5 * Math.sin(t / 1000 * s.speed + s.phase);
+        const dx = s.x - pointer.x, dy = s.y - pointer.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const near = dist < 150 ? 1 - dist / 150 : 0;       // 1 = right under the pointer
+        const a = Math.min(1, (0.2 + 0.8 * tw * tw + near * 0.6) * pal.strength);
+        const r = s.r * (0.8 + 0.5 * tw + near * 1.2);
+        const col = pal.colors[s.c];
+
+        ctx.fillStyle = "rgba(" + col + "," + (a * 0.18).toFixed(3) + ")";   // soft glow
+        ctx.beginPath(); ctx.arc(s.x, s.y, r * 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(" + col + "," + a.toFixed(3) + ")";            // bright core
+        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
+
+        if ((s.r > 1.5 && tw > 0.6) || near > 0.5) {                          // little sparkle cross
+          const len = r * 5;
+          ctx.strokeStyle = "rgba(" + col + "," + (a * 0.8).toFixed(3) + ")";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(s.x - len, s.y); ctx.lineTo(s.x + len, s.y);
+          ctx.moveTo(s.x, s.y - len); ctx.lineTo(s.x, s.y + len);
+          ctx.stroke();
+        }
+      });
+
+      if (shooter) {
+        const col = pal.colors[shooter.c];
+        const tx = shooter.x - shooter.vx * 9, ty = shooter.y - shooter.vy * 9;
+        const g = ctx.createLinearGradient(shooter.x, shooter.y, tx, ty);
+        g.addColorStop(0, "rgba(" + col + "," + (0.9 * pal.strength).toFixed(3) + ")");
+        g.addColorStop(1, "rgba(" + col + ",0)");
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(shooter.x, shooter.y); ctx.lineTo(tx, ty); ctx.stroke();
+      }
+    }
+
+    function step(t) {
+      stars.forEach(function (s) {
+        s.y -= s.drift;
+        if (s.y < -6) { s.y = H + 6; s.x = Math.random() * W; }
+      });
+      if (!shooter && t > nextShot) {
+        shooter = { x: W * (0.35 + Math.random() * 0.65), y: Math.random() * H * 0.4,
+                    vx: -7, vy: 4, life: 0, c: Math.floor(Math.random() * 3) };
+      }
+      if (shooter) {
+        shooter.x += shooter.vx; shooter.y += shooter.vy; shooter.life++;
+        if (shooter.life > 70 || shooter.x < -50 || shooter.y > H + 50) {
+          shooter = null;
+          nextShot = t + 5000 + Math.random() * 6000;
+        }
+      }
+    }
+
+    function loop(t) {
+      step(t);
+      draw(t);
+      raf = requestAnimationFrame(loop);
+    }
+
+    // Starts the animation, or draws one still frame when it should not move
+    function start() {
+      cancelAnimationFrame(raf);
+      if (reduce.matches || document.hidden) { draw(0); return; }
+      raf = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("pointermove", function (e) { pointer.x = e.clientX; pointer.y = e.clientY; }, { passive: true });
+    window.addEventListener("pointerup", function (e) {
+      if (e.pointerType !== "mouse") { pointer.x = pointer.y = -9999; }   // finger lifted
+    });
+    document.addEventListener("pointerleave", function () { pointer.x = pointer.y = -9999; });
+    document.addEventListener("visibilitychange", start);   // pause in background tabs
+    document.addEventListener("rear-theme", start);
+    if (reduce.addEventListener) reduce.addEventListener("change", start);
+
+    resize();
+    start();
+  }
+
+
+  /* =======================================================
      RUN THE RIGHT CODE FOR THE CURRENT PAGE
      ======================================================= */
+  initTheme();
+  initStars();
+
   if (document.getElementById("quick-start")) {
     initHome();
   }

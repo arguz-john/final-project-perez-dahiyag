@@ -20,6 +20,34 @@
   --muted: #4f5f7d;          /* small notes */
   --line: #d3def2;           /* borders */
   --sun: #ffc83d;            /* small yellow highlight (focus rings on blue) */
+
+  --brand-dark: #0b2a5b;     /* always dark blue (hero, top bar), in every theme */
+  --danger: #c62828;         /* error text */
+  --dots: rgba(29, 95, 214, 0.20);   /* dotted pattern */
+  --bg-top: #e3edff;         /* page background gradient */
+  --bg-mid: #f7faff;
+  --bg-bottom: #ffffff;
+}
+
+/* ---------- DARK THEME ----------
+   script.js sets data-mode="dark" on <html> (from the Dark button, or from
+   "Auto" when your device is in dark mode). Only the colors change. */
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --navy: #dbe8ff;           /* in dark mode this is the light heading color */
+  --blue: #3b7cf2;
+  --blue-bright: #5b9bff;
+  --sky: #1b2c4f;
+  --paper: #0a1228;
+  --surface: #121d38;
+  --ink: #e8efff;
+  --muted: #9fb0d0;
+  --line: #2a3c64;
+  --danger: #ff8a80;
+  --dots: rgba(120, 170, 255, 0.14);
+  --bg-top: #040a1c;
+  --bg-mid: #0a1633;
+  --bg-bottom: #0e2150;
 }
 
 *,
@@ -32,7 +60,9 @@ body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   color: var(--ink);
-  background: var(--paper);
+  background-color: var(--paper);
+  background-image: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 60%, var(--bg-bottom) 100%);
+  background-attachment: fixed;
   line-height: 1.5;
 }
 
@@ -66,10 +96,9 @@ input:focus-visible {
 
 /* PATTERN BACKGROUND: a grid of soft blue dots over a light blue gradient */
 body.home {
-  background-color: var(--paper);
   background-image:
-    radial-gradient(rgba(29, 95, 214, 0.20) 1.3px, transparent 1.3px),
-    linear-gradient(180deg, #e3edff 0%, #f7faff 60%, #ffffff 100%);
+    radial-gradient(var(--dots) 1.3px, transparent 1.3px),
+    linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 60%, var(--bg-bottom) 100%);
   background-size: 24px 24px, 100% 100%;
   background-attachment: fixed;
 }
@@ -151,11 +180,11 @@ body.home {
   padding: 56px 48px 48px;
   border-radius: 20px;
   color: #ffffff;
-  background-color: var(--navy);
+  background-color: var(--brand-dark);
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.09) 1px, transparent 1px),
-    linear-gradient(135deg, var(--navy) 0%, var(--blue) 65%, var(--blue-bright) 100%);
+    linear-gradient(135deg, var(--brand-dark) 0%, var(--blue) 65%, var(--blue-bright) 100%);
   background-size: 36px 36px, 36px 36px, 100% 100%;
 }
 
@@ -189,7 +218,7 @@ body.home {
   padding: 14px 28px;
   border-radius: 999px;
   background: #ffffff;
-  color: var(--navy);
+  color: var(--brand-dark);
   font-weight: 700;
   font-size: 1rem;
   text-decoration: none;
@@ -301,24 +330,28 @@ body.home {
   scroll-snap-align: start;
 }
 
-/* Round arrow that scrolls the row */
-.row-next {
+/* Round arrows that scroll the row (back on the left, next on the right) */
+.row-arrow {
   position: absolute;
   top: calc(50% - 20px);
-  right: -6px;
+  z-index: 2;
   width: 40px;
   height: 40px;
+  padding: 0 0 3px;
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--surface);
-  box-shadow: 0 2px 8px rgba(11, 42, 91, 0.2);
-  font-size: 1.5rem;
+  box-shadow: 0 2px 8px rgba(11, 42, 91, 0.3);
+  font-size: 1.6rem;
   line-height: 1;
   color: var(--navy);
   cursor: pointer;
 }
 
-.row-next:hover {
+.row-prev { left: -6px; }
+.row-next { right: -6px; }
+
+.row-arrow:hover {
   background: var(--sky);
 }
 
@@ -333,7 +366,7 @@ body.home {
   padding: 0 16px;
   background: var(--tint, var(--sky));
   border-radius: 14px;
-  color: var(--navy);
+  color: var(--brand-dark);       /* the cards stay light, so their text stays dark */
   text-decoration: none;
 }
 
@@ -353,7 +386,7 @@ body.home {
 
 .size-dim {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: #4f5f7d;
 }
 
 .size-shape-box {
@@ -495,9 +528,15 @@ body.home {
     --h: 170px;
   }
 
-  .row-next {
-    display: none;                /* on phones people swipe instead */
+  .row-arrow {
+    width: 34px;                  /* smaller on phones (swiping works too) */
+    height: 34px;
+    top: calc(50% - 17px);
+    font-size: 1.3rem;
   }
+
+  .row-prev { left: -4px; }
+  .row-next { right: -4px; }
 }
 
 
@@ -509,7 +548,7 @@ body.home {
   display: flex;
   align-items: center;
   padding: 12px 20px;
-  background: var(--navy);
+  background: var(--brand-dark);
 }
 
 .topbar .brand {
@@ -533,8 +572,8 @@ body.home {
   color: var(--ink);
   min-height: calc(100vh - 53px);
   overflow-x: hidden;
-  background-color: var(--paper);
-  background-image: radial-gradient(rgba(29, 95, 214, 0.20) 1.3px, transparent 1.3px);
+  background-color: transparent;
+  background-image: radial-gradient(var(--dots) 1.3px, transparent 1.3px);
   background-size: 24px 24px;
 }
 
@@ -686,7 +725,7 @@ body.home {
 }
 
 .size-inputs input[aria-invalid="true"] {
-  border-color: #c62828;
+  border-color: var(--danger);
 }
 
 .btn-apply {
@@ -702,14 +741,14 @@ body.home {
 }
 
 .btn-apply:hover {
-  background: var(--navy);
+  background: var(--brand-dark);
 }
 
 .form-error {
   margin: 10px 0 0;
   font-size: 0.88rem;
   font-weight: 600;
-  color: #c62828;
+  color: var(--danger);
 }
 
 .orientation-buttons {
@@ -993,7 +1032,7 @@ body.home {
   color: #ffffff;
 }
 
-.tb-danger { color: #c62828; }
+.tb-danger { color: var(--danger); }
 
 /* Things on the canvas can be clicked and dragged */
 .canvas-item {
@@ -1077,3 +1116,88 @@ body.home {
   background: var(--sky);
   color: var(--navy);
 }
+
+
+/* =========================================================
+   10. THEME SWITCH AND STAR BACKGROUND
+   ========================================================= */
+
+/* The stars sit behind everything. They never block clicks. */
+#star-field {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Light / Dark / Auto switch */
+.theme-switch {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;              /* pushes it to the right of the studio top bar */
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.theme-float {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  z-index: 20;
+  margin-left: 0;
+  box-shadow: 0 2px 10px rgba(11, 42, 91, 0.25);
+}
+
+.theme-switch button {
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.theme-switch button:hover {
+  color: var(--navy);
+}
+
+.theme-switch button[aria-pressed="true"] {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+@media (max-width: 800px) {
+  .theme-float {
+    top: 8px;
+    right: 8px;
+  }
+
+  .theme-switch button {
+    padding: 5px 8px;
+  }
+}
+
+/* Dark mode touches that need a little extra */
+:root[data-mode="dark"] .sidebar,
+:root[data-mode="dark"] .controls,
+:root[data-mode="dark"] .text-toolbar {
+  background: rgba(18, 29, 56, 0.92);
+}
+
+:root[data-mode="dark"] .tpl-art,
+:root[data-mode="dark"] .size-tile {
+  box-shadow: 0 2px 14px rgba(91, 155, 255, 0.25);
+}
+
+:root[data-mode="dark"] .feature-list {
+  border-top-color: var(--blue-bright);
+}
+
+/* People who turn off animations in their device get still stars (see script.js) */
