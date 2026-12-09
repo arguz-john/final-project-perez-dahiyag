@@ -169,7 +169,7 @@ body.home {
 
 /* ---------- Main area ---------- */
 .home-main {
-  min-width: 0;                 /* lets the content shrink on small screens */
+  min-width: 0;
   padding: 28px 40px 64px;
 }
 
@@ -233,7 +233,6 @@ body.home {
   font-weight: 600;
 }
 
-/* On the dark banner, focus rings are yellow so they stand out */
 .hero a:focus-visible,
 .hero input:focus-visible {
   outline-color: var(--sun);
@@ -276,7 +275,7 @@ body.home {
 }
 
 .search input:focus-visible {
-  outline: none;                 /* the whole bar already shows a border */
+  outline: none;
 }
 
 /* ---------- Sections ---------- */
@@ -291,22 +290,6 @@ body.home {
   color: var(--navy);
 }
 
-.section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.section-head h2 {
-  margin: 0;
-}
-
-.section-head a {
-  font-weight: 600;
-  color: var(--blue);
-}
-
 /* ---------- Scrolling rows (sizes and templates) ---------- */
 .row-wrap {
   position: relative;
@@ -315,7 +298,7 @@ body.home {
 .row {
   display: flex;
   gap: 16px;
-  padding: 4px 2px 14px;
+  padding: 6px 2px 16px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
@@ -330,7 +313,6 @@ body.home {
   scroll-snap-align: start;
 }
 
-/* Round arrows that scroll the row (back on the left, next on the right) */
 .row-arrow {
   position: absolute;
   top: calc(50% - 20px);
@@ -355,19 +337,20 @@ body.home {
   background: var(--sky);
 }
 
-/* ---------- Size cards (colored, with the real shape on the right) ---------- */
+/* ---------- Size cards + 3D sticker badges ---------- */
 .size-tile {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  width: 210px;
-  height: 84px;
-  padding: 0 16px;
+  gap: 10px;
+  width: 236px;
+  height: 86px;
+  padding: 0 14px;
   background: var(--tint, var(--sky));
   border-radius: 14px;
-  color: var(--brand-dark);       /* the cards stay light, so their text stays dark */
+  color: var(--brand-dark);
   text-decoration: none;
+  transition: box-shadow 0.16s ease, transform 0.16s ease;
 }
 
 .size-tile:hover {
@@ -375,17 +358,70 @@ body.home {
   transform: translateY(-2px);
 }
 
+.size-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sticker-3d {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--sticker-grad, linear-gradient(135deg, #1d5fd6, #2f7bff));
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.72rem;
+  letter-spacing: -0.02em;
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 6px 14px rgba(11, 42, 91, 0.22),
+    0 3px 0 rgba(11, 42, 91, 0.24),
+    inset 0 2px 3px rgba(255, 255, 255, 0.45);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.size-tile:hover .sticker-3d,
+.size-modal-card:hover .sticker-3d {
+  transform: scale(1.07) rotate(-3deg);
+  box-shadow:
+    0 10px 20px rgba(11, 42, 91, 0.28),
+    0 4px 0 rgba(11, 42, 91, 0.26),
+    inset 0 2px 4px rgba(255, 255, 255, 0.55);
+}
+
+.sticker-3d.is-more {
+  background: linear-gradient(135deg, #dbe8ff, #bfdbfe);
+  color: var(--navy);
+}
+
+.size-more-tile {
+  border: 0;
+  font: inherit;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
 .size-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .size-name {
   font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .size-dim {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: #4f5f7d;
 }
 
@@ -393,8 +429,8 @@ body.home {
   display: grid;
   place-items: center;
   flex: none;
-  width: 64px;
-  height: 64px;
+  width: 54px;
+  height: 54px;
 }
 
 .size-shape {
@@ -409,7 +445,116 @@ body.home {
   box-shadow: none;
 }
 
-/* ---------- Features (plain columns, no cards) ---------- */
+/* ---------- More Sizes Modal ("Create a design") ---------- */
+.size-modal-dialog {
+  width: min(100%, 920px);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.size-modal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.size-modal-top h2 {
+  margin: 0;
+}
+
+.size-modal-search {
+  width: 100%;
+  padding: 10px 14px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.size-modal-body {
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 16px;
+  min-height: 300px;
+  overflow: hidden;
+}
+
+.size-modal-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.size-cat-btn {
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.size-cat-btn.active {
+  background: var(--sky);
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.size-modal-pane {
+  overflow-y: auto;
+}
+
+.size-modal-pane h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  color: var(--navy);
+}
+
+.size-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.size-modal-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.size-modal-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--blue);
+}
+
+.size-modal-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--navy);
+}
+
+.size-modal-dim {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* ---------- Features ---------- */
 .feature-list {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -430,7 +575,7 @@ body.home {
   color: var(--muted);
 }
 
-/* ---------- Template cards (SVG drawn by script.js) ---------- */
+/* ---------- Template cards ---------- */
 .tpl {
   display: flex;
   flex-direction: column;
@@ -471,7 +616,7 @@ body.home {
   font-size: 1.05rem;
 }
 
-/* ---------- Homepage on phones: sidebar becomes a bottom bar ---------- */
+/* ---------- Homepage on phones ---------- */
 @media (max-width: 800px) {
   .app-shell {
     grid-template-columns: 1fr;
@@ -503,7 +648,7 @@ body.home {
   }
 
   .home-main {
-    padding: 16px 14px 96px;      /* extra space at the bottom for the bar */
+    padding: 16px 14px 96px;
   }
 
   .hero {
@@ -517,7 +662,16 @@ body.home {
   }
 
   .size-tile {
-    width: 176px;
+    width: 196px;
+  }
+
+  .size-modal-body {
+    grid-template-columns: 1fr;
+  }
+
+  .size-modal-cats {
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 
   .row {
@@ -529,7 +683,7 @@ body.home {
   }
 
   .row-arrow {
-    width: 34px;                  /* smaller on phones (swiping works too) */
+    width: 34px;
     height: 34px;
     top: calc(50% - 17px);
     font-size: 1.3rem;
@@ -547,6 +701,7 @@ body.home {
 .topbar {
   display: flex;
   align-items: center;
+  gap: 20px;
   padding: 12px 20px;
   background: var(--brand-dark);
 }
@@ -562,8 +717,6 @@ body.home {
   outline-color: var(--sun);
 }
 
-/* Controls on the left, stage on the right.
-   The stage has the same dotted pattern as the homepage. */
 .workspace {
   display: grid;
   grid-template-columns: 280px 1fr;
@@ -582,7 +735,6 @@ body.home {
   min-width: 0;
 }
 
-/* ---------- Controls panel ---------- */
 .controls {
   align-self: start;
   padding: 16px;
@@ -609,7 +761,6 @@ body.home {
   color: var(--muted);
 }
 
-/* ---------- Preset buttons (JavaScript creates these) ---------- */
 .preset-buttons {
   display: flex;
   flex-direction: column;
@@ -633,14 +784,12 @@ body.home {
   background: var(--sky);
 }
 
-/* The selected preset. JavaScript adds the class "active". */
 .preset-buttons button.active {
   background: var(--blue);
   border-color: var(--blue);
   color: #ffffff;
 }
 
-/* ---------- Stage and canvas ---------- */
 .stage {
   display: block;
   text-align: center;
@@ -658,8 +807,6 @@ body.home {
   color: var(--navy);
 }
 
-/* The viewBox (set by JavaScript) decides the shape.
-   These rules only limit how big it may look on screen. */
 #canvas {
   display: block;
   margin: 0 auto;
@@ -672,7 +819,6 @@ body.home {
   box-shadow: 0 8px 24px rgba(11, 42, 91, 0.25);
 }
 
-/* ---------- Studio on phones ---------- */
 @media (max-width: 800px) {
   .workspace {
     grid-template-columns: 1fr;
@@ -906,10 +1052,6 @@ body.home {
    7. EDITOR LAYOUT (tool tabs, text toolbar, selectable items)
    ========================================================= */
 
-.topbar {
-  gap: 20px;
-}
-
 .top-link {
   color: #dbe8ff;
   font-weight: 600;
@@ -933,6 +1075,7 @@ body.home {
   flex: 1;
   padding: 8px 6px;
   font: inherit;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--muted);
   background: transparent;
@@ -973,7 +1116,6 @@ body.home {
 .add-subheading { font-size: 1.1rem; font-weight: 700; }
 .add-body { font-size: 0.9rem; }
 
-/* Floating toolbar above the canvas */
 .text-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1039,7 +1181,6 @@ body.home {
 
 .tb-danger { color: var(--danger); }
 
-/* Things on the canvas can be clicked and dragged */
 .canvas-item {
   cursor: move;
   touch-action: none;
@@ -1051,33 +1192,39 @@ body.home {
 
 
 /* =========================================================
-   8. ELEMENTS (US7, US8, US9)
+   8 & 9. ELEMENTS AND SHAPE PANEL (US7, US8, US9)
    ========================================================= */
-
-.tool-tab {
-  font-size: 0.85rem;
-}
 
 .shape-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   margin-bottom: 12px;
 }
 
 .add-shape {
-  padding: 14px 8px;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 10px;
   font: inherit;
   font-weight: 600;
-  color: var(--navy);
-  background: var(--sky);
+  color: var(--blue);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
 }
 
+.add-shape svg {
+  width: 100%;
+  height: 100%;
+}
+
 .add-shape:hover {
   border-color: var(--blue);
+  background: var(--sky);
+  color: var(--navy);
 }
 
 .tb-scale {
@@ -1096,38 +1243,9 @@ body.home {
 
 
 /* =========================================================
-   9. SHAPE PANEL: buttons show the real shapes
-   ========================================================= */
-
-.shape-grid {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.add-shape {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  padding: 10px;
-  color: var(--blue);
-  background: var(--surface);
-}
-
-.add-shape svg {
-  width: 100%;
-  height: 100%;
-}
-
-.add-shape:hover {
-  background: var(--sky);
-  color: var(--navy);
-}
-
-
-/* =========================================================
    10. THEME SWITCH AND STAR BACKGROUND
    ========================================================= */
 
-/* The stars sit behind everything. They never block clicks. */
 #star-field {
   position: fixed;
   inset: 0;
@@ -1137,11 +1255,10 @@ body.home {
   pointer-events: none;
 }
 
-/* Light / Dark / Auto switch */
 .theme-switch {
   display: inline-flex;
   gap: 2px;
-  margin-left: auto;              /* pushes it to the right of the studio top bar */
+  margin-left: auto;
   padding: 3px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1189,7 +1306,6 @@ body.home {
   }
 }
 
-/* Dark mode touches that need a little extra */
 :root[data-mode="dark"] .sidebar,
 :root[data-mode="dark"] .controls,
 :root[data-mode="dark"] .text-toolbar {
@@ -1207,7 +1323,7 @@ body.home {
 
 
 /* =========================================================
-   11. EXPORT BUTTON AND PREVIEW DIALOG (US11)
+   11. EXPORT BUTTON, PREVIEW DIALOG & MODALS (US11)
    ========================================================= */
 
 .btn-export {
@@ -1284,5 +1400,3 @@ body.home {
   width: auto;
   padding: 8px 16px;
 }
-
-/* People who turn off animations in their device get still stars (see script.js) */

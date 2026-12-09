@@ -2,32 +2,42 @@
    REAR STUDIO: script.js
    One file for every page. It checks which page it is on
    and only runs the code for that page.
-
-   1. Shared size list (PRESETS)
-   2. Homepage: size tiles + search
-   2b. Theme switch (light / dark / system) + twinkling stars
-       background. Runs on every page.
-   3. Studio page: US1 presets, US2 custom size, US3 orientation,
-                      US4-US6 background and pattern,
-                      templates opening in the studio,
-                      editor (add, select, drag, style text),
-                      US7-US9 shapes, resize, duplicate, layer order,
-                      US11 preview and download image
    ========================================================= */
 
 (function () {
 
   /* -------------------------------------------------------
-     1. SHARED SIZE LIST
-     The homepage and the studio both use this list.
-     To add a new size, add one line here. That's it.
+     1. SHARED SIZE LIST (Maraming sizes + 3D sticker badges)
      ------------------------------------------------------- */
   const PRESETS = [
-    { id: "poster", name: "Poster",             width: 1200, height: 1600 },
-    { id: "slide",  name: "Presentation Slide", width: 1280, height: 720  },
-    { id: "square", name: "Square Post",        width: 1080, height: 1080 },
-    { id: "story",  name: "Story",              width: 1080, height: 1920 },
-    { id: "certificate", name: "Certificate", width: 1123, height: 794 }
+    { id: "poster",        name: "Poster",              short: "POS",   cat: "Print",         width: 1200, height: 1600, grad: "linear-gradient(135deg, #10b981, #0284c7)" },
+    { id: "slide",         name: "Presentation Slide",  short: "16:9",  cat: "Presentations", width: 1280, height: 720,  grad: "linear-gradient(135deg, #f59e0b, #ea580c)" },
+    { id: "square",        name: "Square Post",         short: "1:1",   cat: "Social media",  width: 1080, height: 1080, grad: "linear-gradient(135deg, #ec4899, #8b5cf6)" },
+    { id: "story",         name: "Story / Reel",        short: "9:16",  cat: "Social media",  width: 1080, height: 1920, grad: "linear-gradient(135deg, #a855f7, #ec4899)" },
+    { id: "certificate",   name: "Certificate",         short: "CERT",  cat: "Print",         width: 1123, height: 794,  grad: "linear-gradient(135deg, #2563eb, #06b6d4)" },
+    { id: "ig-portrait",   name: "Instagram Post (4:5)",short: "4:5",   cat: "Social media",  width: 1080, height: 1350, grad: "linear-gradient(135deg, #f97316, #ec4899)" },
+    { id: "fb-post",       name: "Facebook Post",       short: "FB",    cat: "Social media",  width: 1200, height: 630,  grad: "linear-gradient(135deg, #1d4ed8, #38bdf8)" },
+    { id: "fb-cover",      name: "Facebook Cover",      short: "COV",   cat: "Social media",  width: 1640, height: 924,  grad: "linear-gradient(135deg, #0ea5e9, #6366f1)" },
+    { id: "yt-thumb",      name: "YouTube Thumbnail",   short: "YT",    cat: "Videos",        width: 1280, height: 720,  grad: "linear-gradient(135deg, #ef4444, #f97316)" },
+    { id: "video-1080p",   name: "Landscape Video",     short: "1080p", cat: "Videos",        width: 1920, height: 1080, grad: "linear-gradient(135deg, #e879f9, #9333ea)" },
+    { id: "doc-a4",        name: "Document (A4)",       short: "A4",    cat: "Docs",          width: 794,  height: 1123, grad: "linear-gradient(135deg, #4f46e5, #06b6d4)" },
+    { id: "doc-letter",    name: "Document (Letter)",   short: "LTR",   cat: "Docs",          width: 816,  height: 1056, grad: "linear-gradient(135deg, #2563eb, #38bdf8)" },
+    { id: "flyer-a4",      name: "Flyer (A4)",          short: "FLY",   cat: "Print",         width: 794,  height: 1123, grad: "linear-gradient(135deg, #8b5cf6, #d946ef)" },
+    { id: "poster-a3",     name: "Poster (A3)",         short: "A3",    cat: "Print",         width: 1123, height: 1587, grad: "linear-gradient(135deg, #0d9488, #2563eb)" },
+    { id: "business-card", name: "Business Card",       short: "CARD",  cat: "Print",         width: 1050, height: 600,  grad: "linear-gradient(135deg, #6366f1, #a855f7)" },
+    { id: "logo",          name: "Logo Square",         short: "CO",    cat: "Websites",      width: 1000, height: 1000, grad: "linear-gradient(135deg, #0284c7, #2563eb)" },
+    { id: "web-desktop",   name: "Website Desktop",     short: "WEB",   cat: "Websites",      width: 1440, height: 900,  grad: "linear-gradient(135deg, #3b82f6, #1d4ed8)" },
+    { id: "web-banner",    name: "Hero Banner",         short: "BAN",   cat: "Websites",      width: 1920, height: 600,  grad: "linear-gradient(135deg, #7c3aed, #2563eb)" }
+  ];
+
+  const SIZE_CATEGORIES = [
+    "For you",
+    "Social media",
+    "Presentations",
+    "Print",
+    "Docs",
+    "Videos",
+    "Websites"
   ];
 
   const DEFAULT_PRESET_ID = "square";
@@ -36,12 +46,7 @@
     return PRESETS.find(function (p) { return p.id === id; });
   }
 
-
-/* ---------- Ready-made templates ----------
-     Positions are fractions (0 to 1) of the canvas, so one template
-     works at any size. k = r (rect), c (circle), s (star), t (text).
-     f = fill, o = opacity, s (text) = font size as a fraction of width,
-     a = "m" centers the text. Each template uses a size from PRESETS. */
+  /* ---------- Ready-made templates ---------- */
   const TEMPLATES = [
     { id: "science-fair", name: "Science Fair", size: "poster", hot: 1,
       bg: ["#0b2a5b", "#2f7bff"], pat: { color: "rgba(255,255,255,.18)" },
@@ -124,7 +129,6 @@
       ] }
   ];
 
-  // Draws one template as an inline SVG string
   function templateSVG(t) {
     const p = findPreset(t.size), W = p.width, H = p.height, m = Math.min(W, H);
     const gid = "bg-" + t.id;
@@ -172,7 +176,6 @@
       '" role="img" aria-label="' + t.name + ' template" xmlns="http://www.w3.org/2000/svg"><defs>' + defs + "</defs>" + body + "</svg>";
   }
 
-  // Small helper: make an element with a class and optional text
   function el(tag, cls, text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -180,8 +183,12 @@
     return node;
   }
 
-  // Adds round "back" and "next" arrows that scroll a row sideways.
-  // An arrow hides itself when there is nothing more in that direction.
+  function makeStickerIcon(preset) {
+    const badge = el("span", "sticker-3d", preset.short);
+    badge.style.setProperty("--sticker-grad", preset.grad || "linear-gradient(135deg, #1d5fd6, #2f7bff)");
+    return badge;
+  }
+
   function addScroller(row) {
     const wrap = row.parentNode;
     const prev = el("button", "row-arrow row-prev", "\u2039");
@@ -206,14 +213,13 @@
     row.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     window.addEventListener("load", update);
-    window.addEventListener("rear-rows-changed", update);   // search hides/shows cards
+    window.addEventListener("rear-rows-changed", update);
 
     wrap.appendChild(prev);
     wrap.appendChild(next);
     update();
   }
 
-  // Fills one row with template cards
   function fillTemplateRow(rowId, list, noScroller) {
     const row = document.getElementById(rowId);
     list.forEach(function (t) {
@@ -231,36 +237,145 @@
 
 
   /* =======================================================
-     2. HOMEPAGE
+     2. HOMEPAGE + "MORE" MODAL
      ======================================================= */
+  function initSizeModal() {
+    const modal = document.getElementById("size-more-modal");
+    const closeBtn = document.getElementById("size-more-close");
+    const searchInput = document.getElementById("size-modal-search");
+    const catBox = document.getElementById("size-modal-cats");
+    const gridBox = document.getElementById("size-modal-grid");
+    const heading = document.getElementById("size-modal-heading");
+
+    if (!modal || !catBox || !gridBox) return;
+
+    let currentCat = "For you";
+
+    function renderCats() {
+      catBox.innerHTML = "";
+      SIZE_CATEGORIES.forEach(function (c) {
+        const btn = el("button", "size-cat-btn" + (c === currentCat ? " active" : ""), c);
+        btn.type = "button";
+        btn.addEventListener("click", function () {
+          currentCat = c;
+          heading.textContent = c;
+          renderCats();
+          renderGrid();
+        });
+        catBox.appendChild(btn);
+      });
+    }
+
+    function renderGrid() {
+      const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
+      gridBox.innerHTML = "";
+
+      const list = PRESETS.filter(function (p) {
+        const matchText = !q ||
+          p.name.toLowerCase().includes(q) ||
+          p.cat.toLowerCase().includes(q) ||
+          (p.width + "x" + p.height).includes(q) ||
+          (p.width + " \u00D7 " + p.height).includes(q);
+        if (q) return matchText;
+        return currentCat === "For you" ? true : p.cat === currentCat;
+      });
+
+      list.forEach(function (p) {
+        const card = el("a", "size-modal-card");
+        card.href = "studio.html?size=" + encodeURIComponent(p.id) + "&plain=1";
+        card.appendChild(makeStickerIcon(p));
+        card.appendChild(el("span", "size-modal-title", p.name));
+        card.appendChild(el("span", "size-modal-dim", p.width + " \u00D7 " + p.height + " px"));
+        gridBox.appendChild(card);
+      });
+
+      const customCard = el("a", "size-modal-card is-custom");
+      customCard.href = "studio.html?size=custom&plain=1";
+      const customBadge = el("span", "sticker-3d", "+");
+      customBadge.style.setProperty("--sticker-grad", "linear-gradient(135deg, #0b2a5b, #2f7bff)");
+      customCard.appendChild(customBadge);
+      customCard.appendChild(el("span", "size-modal-title", "Custom size"));
+      customCard.appendChild(el("span", "size-modal-dim", "Type your own"));
+      gridBox.appendChild(customCard);
+    }
+
+    function openModal() {
+      modal.hidden = false;
+      currentCat = "For you";
+      heading.textContent = "For you";
+      if (searchInput) searchInput.value = "";
+      renderCats();
+      renderGrid();
+      if (searchInput) searchInput.focus();
+    }
+
+    function closeModal() {
+      modal.hidden = true;
+    }
+
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("#open-size-more")) {
+        e.preventDefault();
+        openModal();
+      }
+    });
+
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    modal.addEventListener("click", function (e) {
+      if (e.target === modal) closeModal();
+    });
+    if (searchInput) searchInput.addEventListener("input", renderGrid);
+  }
+
   function initHome() {
     const tints = ["#e3ecff", "#efe6ff", "#ffe8ef", "#dcf5ec", "#fff0d4", "#e6f4fb"];
     const tileBox = document.getElementById("quick-start");
 
-    // One colored card per size, plus a "Custom size" card
-    PRESETS.concat([{ id: "custom", name: "Custom size", custom: true }]).forEach(function (p, i) {
+    const allItems = PRESETS.concat([
+      { id: "custom", name: "Custom size", short: "+", custom: true, grad: "linear-gradient(135deg, #0b2a5b, #2f7bff)" }
+    ]);
+
+    allItems.forEach(function (p, i) {
       const tile = el("a", "size-tile");
-      tile.href = p.custom ? "studio.html?size=custom" : "studio.html?size=" + p.id;
-      tile.dataset.search = (p.custom ? "custom size your own" : p.name + " " + p.width + " " + p.height).toLowerCase();
+      tile.href = p.custom ? "studio.html?size=custom&plain=1" : "studio.html?size=" + p.id + "&plain=1";
+      tile.dataset.search = (p.custom ? "custom size your own" : p.name + " " + p.cat + " " + p.width + " " + p.height).toLowerCase();
       tile.style.setProperty("--tint", tints[i % tints.length]);
+
+      const left = el("span", "size-left");
+      left.appendChild(makeStickerIcon(p));
 
       const text = el("span", "size-text");
       text.appendChild(el("span", "size-name", p.name));
       text.appendChild(el("span", "size-dim", p.custom ? "Type your own" : p.width + " \u00D7 " + p.height));
+      left.appendChild(text);
 
-      // The shape keeps the real proportions of the size
       const w = p.custom ? 1 : p.width, h = p.custom ? 1 : p.height;
       const box = el("span", "size-shape-box");
       const shape = el("span", "size-shape" + (p.custom ? " custom" : ""));
       shape.style.aspectRatio = w + " / " + h;
-      if (w >= h) { shape.style.width = "60px"; } else { shape.style.height = "60px"; }
+      if (w >= h) { shape.style.width = "52px"; } else { shape.style.height = "52px"; }
       box.appendChild(shape);
 
-      tile.appendChild(text);
+      tile.appendChild(left);
       tile.appendChild(box);
       tileBox.appendChild(tile);
     });
+
+    const moreTile = el("button", "size-tile size-more-tile");
+    moreTile.type = "button";
+    moreTile.id = "open-size-more";
+    moreTile.dataset.search = "more sizes formats create a design";
+    moreTile.style.setProperty("--tint", "#e8f1ff");
+    const moreBadge = el("span", "sticker-3d is-more", "\u2022\u2022\u2022");
+    const moreText = el("span", "size-text");
+    moreText.appendChild(el("span", "size-name", "More"));
+    moreText.appendChild(el("span", "size-dim", "All formats"));
+    moreTile.appendChild(moreBadge);
+    moreTile.appendChild(moreText);
+    tileBox.appendChild(moreTile);
+
     addScroller(tileBox);
+    initSizeModal();
 
     fillTemplateRow("tpl-popular", TEMPLATES.filter(function (t) { return t.hot; }));
     fillTemplateRow("tpl-more", TEMPLATES.filter(function (t) { return !t.hot; }));
@@ -268,13 +383,11 @@
     initHomeSearch();
   }
 
-  // Templates page (templates.html): every template in one grid + search
   function initTemplatesPage() {
     fillTemplateRow("tpl-all", TEMPLATES, true);
     initHomeSearch();
   }
 
-  // Search: hides tiles and cards that don't match what was typed
   function initHomeSearch() {
     const input = document.getElementById("search-input");
     const noResults = document.getElementById("no-results");
@@ -291,7 +404,6 @@
         if (isMatch) matches++;
       });
 
-      // Hide a whole section if none of its items match
       sections.forEach(function (section) {
         const hasVisible = section.querySelector("[data-search]:not([hidden])");
         section.hidden = query !== "" && !hasVisible;
@@ -312,21 +424,17 @@
     const presetBox = document.getElementById("preset-buttons");
     const sizeLabel = document.getElementById("size-label");
 
-    // US2: custom size form
     const customForm = document.getElementById("custom-size-form");
     const widthInput = document.getElementById("custom-width");
     const heightInput = document.getElementById("custom-height");
     const customError = document.getElementById("custom-error");
 
-    // US3: orientation buttons
     const orientationBox = document.getElementById("orientation-buttons");
     const orientationNote = document.getElementById("orientation-note");
 
-    // Limits for custom sizes (US2)
     const MIN_SIZE = 100;
     const MAX_SIZE = 5000;
 
-    // US4: background controls
     const modeBox = document.getElementById("bg-mode");
     const colorInput = document.getElementById("bg-color");
     const color2Input = document.getElementById("bg-color2");
@@ -334,17 +442,14 @@
     const directionInput = document.getElementById("bg-direction");
     const directionLabel = document.getElementById("bg-direction-label");
 
-    // US5 and US6: pattern controls
     const patternBox = document.getElementById("pattern-buttons");
     const patternColorInput = document.getElementById("pattern-color");
     const opacityInput = document.getElementById("pattern-opacity");
     const opacityValue = document.getElementById("pattern-opacity-value");
 
-    // What the background and pattern look like right now
     const background = { mode: "solid", color: "#ffffff", color2: "#2f7bff", direction: "diagonal" };
     const pattern = { type: "none", color: "#0b2a5b", opacity: 0.3 };
 
-    // Gradient direction: [x1, y1, x2, y2] as fractions of the canvas
     const DIRECTIONS = {
       diagonal:   [0, 0, 1, 1],
       vertical:   [0, 0, 0, 1],
@@ -352,22 +457,19 @@
     };
 
     const SVG_NS = "http://www.w3.org/2000/svg";
-    let canvasDefs = null;   // holds the gradient and the pattern
-    let patternRect = null;  // the overlay layer, sits right above the background
+    let canvasDefs = null;
+    let patternRect = null;
 
-    // Remembers the canvas size right now (needed for export in US11).
-    // It starts with the size written in studio.html's viewBox.
     const startBox = canvas.viewBox.baseVal;
     let currentSize = { width: startBox.width, height: startBox.height, name: "" };
 
-    // ----- Build one button per preset -----
     function buildPresetButtons() {
       PRESETS.forEach(function (preset) {
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.presetId = preset.id;
         button.setAttribute("aria-pressed", "false");
-        button.textContent = preset.name + "  " + preset.width + " × " + preset.height;
+        button.textContent = preset.name + "  " + preset.width + " \u00D7 " + preset.height;
 
         button.addEventListener("click", function () {
           applySize(preset.width, preset.height, preset.name, preset.id);
@@ -377,46 +479,34 @@
       });
     }
 
-    // ----- ONE "apply size" job. Every size change goes through here. -----
-    // US2 (custom size) and US3 (orientation) call it too. presetId is optional.
     function applySize(width, height, name, presetId) {
       const oldWidth = currentSize.width;
       const oldHeight = currentSize.height;
 
-      // 1. Change the canvas shape
       canvas.setAttribute("viewBox", "0 0 " + width + " " + height);
-
-      // 2. Make the white background cover the new size
       canvasBg.setAttribute("width", width);
       canvasBg.setAttribute("height", height);
 
-      // 3. Keep everything on the canvas visible
       keepElementsInside(oldWidth, oldHeight, width, height);
 
-      // 4. Update the label
-      sizeLabel.textContent = name + ": " + width + " × " + height;
+      sizeLabel.textContent = name + ": " + width + " \u00D7 " + height;
 
-      // 5. Highlight the active button
       presetBox.querySelectorAll("button").forEach(function (button) {
         const isActive = presetId !== undefined && button.dataset.presetId === presetId;
         button.classList.toggle("active", isActive);
         button.setAttribute("aria-pressed", String(isActive));
       });
 
-      // 6. Remember the new size
       currentSize = { width: width, height: height, name: name };
 
-      // 7. Keep the custom inputs, orientation buttons and error in sync
       widthInput.value = width;
       heightInput.value = height;
       clearCustomError();
       updateOrientationButtons();
 
-      // 8. The pattern tile size depends on the canvas size
       renderPattern();
     }
 
-    // ----- US2: custom size -----
     function showCustomError(message) {
       customError.textContent = message;
       customError.hidden = false;
@@ -431,7 +521,6 @@
       heightInput.removeAttribute("aria-invalid");
     }
 
-    // Returns an error message, or "" if the size is fine
     function checkCustomSize() {
       if (widthInput.validity.badInput || heightInput.validity.badInput) {
         return "Use numbers only for width and height.";
@@ -447,10 +536,10 @@
         return "Use whole numbers only (no decimals).";
       }
       if (width < MIN_SIZE || height < MIN_SIZE) {
-        return "The smallest size is " + MIN_SIZE + " × " + MIN_SIZE + " px.";
+        return "The smallest size is " + MIN_SIZE + " \u00D7 " + MIN_SIZE + " px.";
       }
       if (width > MAX_SIZE || height > MAX_SIZE) {
-        return "The largest size is " + MAX_SIZE + " × " + MAX_SIZE + " px.";
+        return "The largest size is " + MAX_SIZE + " \u00D7 " + MAX_SIZE + " px.";
       }
       return "";
     }
@@ -459,14 +548,12 @@
       event.preventDefault();
       const message = checkCustomSize();
       if (message) {
-        // Wrong input: show the error and leave the canvas as it is (AC1)
         showCustomError(message);
         return;
       }
       applySize(Number(widthInput.value), Number(heightInput.value), "Custom");
     });
 
-    // ----- US3: portrait / landscape -----
     function getOrientation() {
       if (currentSize.height > currentSize.width) return "portrait";
       if (currentSize.width > currentSize.height) return "landscape";
@@ -488,15 +575,10 @@
       if (!button) return;
       const wanted = button.dataset.orientation;
 
-      // A square looks the same both ways, so there is nothing to swap
       if (getOrientation() === "square" || wanted === getOrientation()) return;
-
-      // Swap width and height. The size no longer matches a preset, so no
-      // preset is highlighted. keepElementsInside() keeps items visible.
       applySize(currentSize.height, currentSize.width, currentSize.name);
     });
 
-    // ----- Keeping things visible (AC1.2) -----
     function keepElementsInside(oldWidth, oldHeight, newWidth, newHeight) {
       const elements = canvas.querySelectorAll(":scope > :not(#canvas-bg):not(#canvas-pattern):not(#selection-box)");
 
@@ -522,7 +604,6 @@
       });
     }
 
-    // ----- US4, US5, US6: background and pattern -----
     function svgEl(name, attrs) {
       const node = document.createElementNS(SVG_NS, name);
       Object.keys(attrs || {}).forEach(function (key) {
@@ -544,7 +625,6 @@
       canvasBg.after(patternRect);
     }
 
-    // US4: solid color or gradient. Choosing one replaces the other.
     function applyBackground() {
       const oldGradient = document.getElementById("canvas-gradient-def");
       if (oldGradient) oldGradient.remove();
@@ -602,7 +682,6 @@
       applyBackground();
     }
 
-    // US5 and US6: pattern overlay and its opacity.
     function renderPattern() {
       const oldPattern = document.getElementById("canvas-pattern-def");
       if (oldPattern) oldPattern.remove();
@@ -675,7 +754,6 @@
       });
     }
 
-    // ----- Templates: open a ready-made design in the studio -----
     function parseColor(value) {
       const m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/.exec(value || "");
       if (!m) return { hex: value || "#000000", alpha: 1 };
@@ -764,7 +842,6 @@
       });
     }
 
-    // ----- Editor: tabs, add text, select, drag and style -----
     const toolbar = document.getElementById("text-toolbar");
     const tb = {
       text: document.getElementById("tb-text"), font: document.getElementById("tb-font"),
@@ -841,7 +918,6 @@
       applyTransform(node);
     }
 
-    // US7: shapes and icons. Points run from -1 to 1 and are scaled to the canvas.
     function regular(n, turn) {
       const pts = [];
       for (let i = 0; i < n; i++) {
@@ -948,7 +1024,6 @@
       });
     }
 
-    // US10: add text, with a size that fits the canvas
     function addText(kind) {
       const W = currentSize.width, H = currentSize.height, m = Math.min(W, H);
       const k = {
@@ -1005,7 +1080,6 @@
         b.addEventListener("click", function () { addText(b.dataset.kind); });
       });
 
-      // US12: Click to select, drag to move
       canvas.addEventListener("pointerdown", function (e) {
         const item = e.target.closest(".canvas-item");
         if (!item) { select(null); return; }
@@ -1090,7 +1164,6 @@
       });
     }
 
-    // ----- US11: preview and download image -----
     function initExport() {
       const exportBtn = document.getElementById("btn-export");
       const modal = document.getElementById("export-modal");
@@ -1190,7 +1263,6 @@
       });
     }
 
-    // ----- Startup -----
     buildPresetButtons();
     setupLayers();
     initBackgroundControls();
@@ -1207,6 +1279,14 @@
 
     if (template) {
       loadTemplate(template);
+    } else if (params.get("plain") === "1" || params.get("size")) {
+      clearCanvasItems();
+      background.mode = "solid";
+      background.color = "#ffffff";
+      colorInput.value = "#ffffff";
+      applyBackground();
+      pattern.type = "none";
+      renderPattern();
     }
 
     if (params.get("size") === "custom") {
@@ -1229,7 +1309,7 @@
     ];
 
     let choice = "system";
-    try { choice = localStorage.getItem(KEY) || "system"; } catch (e) { /* storage blocked */ }
+    try { choice = localStorage.getItem(KEY) || "system"; } catch (e) {}
     if (!OPTIONS.some(function (o) { return o.id === choice; })) choice = "system";
 
     const box = el("div", "theme-switch");
@@ -1245,7 +1325,7 @@
       b.dataset.theme = o.id;
       b.addEventListener("click", function () {
         choice = o.id;
-        try { localStorage.setItem(KEY, choice); } catch (e) { /* ignore */ }
+        try { localStorage.setItem(KEY, choice); } catch (e) {}
         apply();
       });
       box.appendChild(b);

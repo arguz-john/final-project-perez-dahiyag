@@ -55,7 +55,7 @@
         </label>
       </section>
 
-      <!-- Colored size cards: script.js builds them from PRESETS -->
+      <!-- Colored size cards with 3D sticker icons + More: script.js builds them from PRESETS -->
       <section class="block searchable">
         <h2>Start with a size</h2>
         <div class="row-wrap"><div id="quick-start" class="row"></div></div>
@@ -95,6 +95,24 @@
       </p>
 
     </main>
+  </div>
+
+  <!-- ========== MORE SIZES / CREATE A DESIGN MODAL ========== -->
+  <div id="size-more-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog size-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="size-modal-title">
+      <div class="size-modal-top">
+        <h2 id="size-modal-title">Create a design</h2>
+        <button type="button" id="size-more-close" class="tb-btn" aria-label="Close">×</button>
+      </div>
+      <input type="search" id="size-modal-search" class="size-modal-search" placeholder="What would you like to create?" autocomplete="off">
+      <div class="size-modal-body">
+        <aside id="size-modal-cats" class="size-modal-cats"></aside>
+        <div class="size-modal-pane">
+          <h3 id="size-modal-heading">For you</h3>
+          <div id="size-modal-grid" class="size-modal-grid"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
 </body>
