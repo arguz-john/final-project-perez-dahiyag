@@ -742,3 +742,265 @@ body.home {
 #orientation-note {
   margin-top: 10px;
 }
+
+
+/* =========================================================
+   5. BACKGROUND AND PATTERN (US4, US5, US6)
+   ========================================================= */
+
+.bg-mode,
+.pattern-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.bg-mode button,
+.pattern-buttons button {
+  flex: 1 1 60px;
+  padding: 9px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.bg-mode button:hover,
+.pattern-buttons button:hover {
+  border-color: var(--blue);
+  background: var(--sky);
+}
+
+.bg-mode button.active,
+.pattern-buttons button.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.color-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field-label input[type="color"] {
+  width: 100%;
+  height: 38px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.field-label select {
+  padding: 9px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.field-label input[type="range"] {
+  width: 100%;
+  accent-color: var(--blue);
+}
+
+.field-label input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.range-row output {
+  min-width: 3ch;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+
+/* =========================================================
+   6. TEMPLATES PAGE (templates.html)
+   ========================================================= */
+
+.tpl-grid {
+  --h: 230px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px 24px;
+}
+
+@media (max-width: 800px) {
+  .tpl-grid {
+    --h: 170px;
+    gap: 20px 14px;
+  }
+}
+
+
+/* =========================================================
+   7. EDITOR LAYOUT (tool tabs, text toolbar, selectable items)
+   ========================================================= */
+
+.topbar {
+  gap: 20px;
+}
+
+.top-link {
+  color: #dbe8ff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.top-link:hover {
+  color: #ffffff;
+}
+
+.tool-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  background: var(--sky);
+  border-radius: 10px;
+}
+
+.tool-tab {
+  flex: 1;
+  padding: 8px 6px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tool-tab.active {
+  background: var(--surface);
+  color: var(--blue);
+  box-shadow: 0 1px 4px rgba(11, 42, 91, 0.15);
+}
+
+.text-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.add-text {
+  padding: 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--navy);
+  background: var(--sky);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.add-text:hover {
+  border-color: var(--blue);
+}
+
+.add-heading { font-size: 1.5rem; font-weight: 800; }
+.add-subheading { font-size: 1.1rem; font-weight: 700; }
+.add-body { font-size: 0.9rem; }
+
+/* Floating toolbar above the canvas */
+.text-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 760px;
+  margin: 0 auto 12px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(11, 42, 91, 0.15);
+}
+
+.text-toolbar select,
+.text-toolbar input[type="text"],
+.text-toolbar input[type="number"] {
+  padding: 7px 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.tb-wide { flex: 1 1 180px; min-width: 0; }
+.tb-num { width: 72px; }
+
+.tb-color {
+  width: 38px;
+  height: 36px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tb-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.tb-btn {
+  min-width: 36px;
+  padding: 7px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tb-btn:hover { background: var(--sky); }
+
+.tb-btn.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.tb-danger { color: #c62828; }
+
+/* Things on the canvas can be clicked and dragged */
+.canvas-item {
+  cursor: move;
+  touch-action: none;
+}
+
+#canvas text {
+  user-select: none;
+}

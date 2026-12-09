@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Studio – REAR Studio</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">REAR Studio</a>
+    <a class="top-link" href="templates.html">Templates</a>
+  </header>
+
+  <div class="workspace">
+
+    <!-- ========== LEFT PANEL: tool tabs ========== -->
+    <aside class="controls">
+
+      <div class="tool-tabs" role="tablist">
+        <button type="button" class="tool-tab active" data-tool="size">Size</button>
+        <button type="button" class="tool-tab" data-tool="background">Background</button>
+        <button type="button" class="tool-tab" data-tool="text">Text</button>
+      </div>
+
+      <!-- SIZE (US1, US2, US3) -->
+      <div class="tool-panel" data-panel="size">
+        <section class="control-group">
+          <h2>Canvas size</h2>
+          <div id="preset-buttons" class="preset-buttons"></div>
+        </section>
+
+        <section class="control-group">
+          <h2>Custom size</h2>
+          <form id="custom-size-form" novalidate>
+            <div class="size-inputs">
+              <label>Width (px)
+                <input type="number" id="custom-width" inputmode="numeric">
+              </label>
+              <label>Height (px)
+                <input type="number" id="custom-height" inputmode="numeric">
+              </label>
+            </div>
+            <button type="submit" class="btn-apply">Apply size</button>
+            <p id="custom-error" class="form-error" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <section class="control-group">
+          <h2>Orientation</h2>
+          <div id="orientation-buttons" class="orientation-buttons">
+            <button type="button" data-orientation="portrait" aria-pressed="false">Portrait</button>
+            <button type="button" data-orientation="landscape" aria-pressed="false">Landscape</button>
+          </div>
+          <p id="orientation-note" class="placeholder-note" hidden>A square looks the same both ways. Pick another size to change orientation.</p>
+        </section>
+      </div>
+
+      <!-- BACKGROUND (US4, US5, US6) -->
+      <div class="tool-panel" data-panel="background" hidden>
+        <section class="control-group">
+          <h2>Background</h2>
+          <div id="bg-mode" class="bg-mode">
+            <button type="button" data-mode="solid" class="active" aria-pressed="true">Solid</button>
+            <button type="button" data-mode="gradient" aria-pressed="false">Gradient</button>
+          </div>
+          <div class="color-row">
+            <label class="field-label">Color
+              <input type="color" id="bg-color" value="#ffffff">
+            </label>
+            <label class="field-label" id="bg-color2-label" hidden>Color 2
+              <input type="color" id="bg-color2" value="#2f7bff">
+            </label>
+          </div>
+          <label class="field-label" id="bg-direction-label" hidden>Direction
+            <select id="bg-direction">
+              <option value="diagonal">Diagonal</option>
+              <option value="vertical">Top to bottom</option>
+              <option value="horizontal">Left to right</option>
+            </select>
+          </label>
+        </section>
+
+        <section class="control-group">
+          <h2>Pattern</h2>
+          <div id="pattern-buttons" class="pattern-buttons">
+            <button type="button" data-pattern="none" class="active" aria-pressed="true">None</button>
+            <button type="button" data-pattern="dots" aria-pressed="false">Dots</button>
+            <button type="button" data-pattern="grid" aria-pressed="false">Grid</button>
+            <button type="button" data-pattern="stripes" aria-pressed="false">Stripes</button>
+          </div>
+          <label class="field-label">Pattern color
+            <input type="color" id="pattern-color" value="#0b2a5b">
+          </label>
+          <label class="field-label" style="margin-top:12px;">Opacity
+            <span class="range-row">
+              <input type="range" id="pattern-opacity" min="0" max="100" value="30">
+              <output id="pattern-opacity-value">30%</output>
+            </span>
+          </label>
+        </section>
+      </div>
+
+      <!-- TEXT -->
+      <div class="tool-panel" data-panel="text" hidden>
+        <section class="control-group">
+          <h2>Add text</h2>
+          <div class="text-add">
+            <button type="button" class="add-text add-heading" data-kind="heading">Add a heading</button>
+            <button type="button" class="add-text add-subheading" data-kind="subheading">Add a subheading</button>
+            <button type="button" class="add-text add-body" data-kind="body">Add a little bit of body text</button>
+          </div>
+          <p class="placeholder-note">Click text on the canvas to select it. Drag to move it, then use the toolbar above the canvas to edit and style it.</p>
+        </section>
+      </div>
+
+    </aside>
+
+    <!-- ========== STAGE ========== -->
+    <main class="stage">
+
+      <!-- Floating toolbar: shows when something on the canvas is selected -->
+      <div id="text-toolbar" class="text-toolbar" hidden>
+        <input type="text" id="tb-text" class="text-only tb-wide" aria-label="Text content" placeholder="Type your text">
+        <select id="tb-font" class="text-only" aria-label="Font">
+          <option value="system-ui, Arial, sans-serif">Default</option>
+          <option value="Arial, Helvetica, sans-serif">Arial</option>
+          <option value="Georgia, serif">Georgia</option>
+          <option value="'Trebuchet MS', sans-serif">Trebuchet</option>
+          <option value="Verdana, sans-serif">Verdana</option>
+          <option value="'Courier New', monospace">Courier</option>
+        </select>
+        <input type="number" id="tb-size" class="text-only tb-num" min="8" max="1000" aria-label="Font size">
+        <input type="color" id="tb-color" class="tb-color" aria-label="Color">
+        <button type="button" id="tb-bold" class="text-only tb-btn" aria-label="Bold"><b>B</b></button>
+        <button type="button" id="tb-italic" class="text-only tb-btn" aria-label="Italic"><i>I</i></button>
+        <span id="tb-align" class="text-only tb-group">
+          <button type="button" class="tb-btn" data-align="start" aria-label="Align left">L</button>
+          <button type="button" class="tb-btn" data-align="middle" aria-label="Align center">C</button>
+          <button type="button" class="tb-btn" data-align="end" aria-label="Align right">R</button>
+        </span>
+        <button type="button" id="tb-duplicate" class="tb-btn" aria-label="Duplicate">Copy</button>
+        <button type="button" id="tb-delete" class="tb-btn tb-danger" aria-label="Delete">Delete</button>
+      </div>
+
+      <p id="size-label" class="size-label"></p>
+
+      <svg id="canvas" viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Design canvas">
+        <rect id="canvas-bg" x="0" y="0" width="1080" height="1080" fill="#ffffff"/>
+      </svg>
+
+    </main>
+  </div>
+
+</body>
+</html>
