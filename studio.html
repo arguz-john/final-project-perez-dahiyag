@@ -12,25 +12,79 @@
 </head>
 <body class="studio-page">
 
-  <!-- TOP BAR -->
+  <!-- TOP BAR: home, menus, editor tabs, title, share -->
   <header class="studio-topbar">
     <div class="topbar-left">
       <a href="index.html" class="top-icon-btn" title="Home" aria-label="Home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
       </a>
       <button type="button" class="top-text-btn" id="menu-file-btn">File</button>
-      <button type="button" class="top-text-btn" id="menu-resize-btn">Resize</button>
+      <div class="top-menu-wrap">
+        <button type="button" class="top-text-btn" id="menu-resize-btn" aria-haspopup="true" aria-expanded="false" aria-controls="resize-menu">Resize</button>
+        <div id="resize-menu" class="resize-menu" role="dialog" aria-label="Resize canvas" hidden>
+
+          <div class="control-group">
+            <h2>Presets</h2>
+            <div id="preset-buttons" class="preset-buttons"></div>
+          </div>
+          <div class="control-group">
+            <h2>Custom size</h2>
+            <form id="custom-size-form" novalidate>
+              <div class="size-inputs">
+                <label>Width (px)
+                  <input type="number" id="custom-width" min="100" max="5000" step="1" value="1080">
+                </label>
+                <label>Height (px)
+                  <input type="number" id="custom-height" min="100" max="5000" step="1" value="1080">
+                </label>
+              </div>
+              <button type="submit" class="btn-apply">Apply size</button>
+              <p id="custom-error" class="form-error" role="alert" hidden></p>
+            </form>
+          </div>
+          <div class="control-group">
+            <h2>Orientation</h2>
+            <div id="orientation-buttons" class="orientation-buttons">
+              <button type="button" data-orientation="portrait">Portrait</button>
+              <button type="button" data-orientation="landscape">Landscape</button>
+            </div>
+            <p id="orientation-note" class="placeholder-note" hidden>Square canvas — width and height are equal.</p>
+          </div>
+        
+        </div>
+      </div>
       <button type="button" class="top-text-btn is-active" id="menu-editing-btn">Editing</button>
-      <span class="top-cloud-icon" title="Saved locally">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 18z"/></svg>
-      </span>
     </div>
 
-    <div class="topbar-center">
-      <input type="text" id="design-title-input" class="design-title-input" value="Untitled design – Presentation" aria-label="Design title">
-    </div>
+    <nav class="topbar-tabs" aria-label="Editor panels">
+      <button type="button" class="top-tab" data-rail="templates">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
+        <span>Templates</span>
+      </button>
+      <button type="button" class="top-tab is-active" data-rail="elements">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.5"/><path d="M14 5h6v6h-6z"/><path d="M8 14l4 6H4z"/><circle cx="17" cy="17" r="3"/></svg>
+        <span>Elements</span>
+      </button>
+      <button type="button" class="top-tab" data-rail="text">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M8 19h8"/></svg>
+        <span>Text</span>
+      </button>
+      <button type="button" class="top-tab" data-rail="uploads">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span>Uploads</span>
+      </button>
+      <button type="button" class="top-tab" data-rail="tools">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>
+        <span>Tools</span>
+      </button>
+      <button type="button" class="top-tab" data-rail="projects">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>Projects</span>
+      </button>
+    </nav>
 
     <div class="topbar-right">
+      <input type="text" id="design-title-input" class="design-title-input" value="Untitled design – Presentation" aria-label="Design title">
       <button type="button" id="btn-present" class="top-ghost-btn">Present</button>
       <button type="button" id="btn-export" class="top-share-btn">Share</button>
     </div>
@@ -38,39 +92,6 @@
 
   <!-- WORKSPACE -->
   <div class="editor-shell">
-
-    <!-- LEFT ICON RAIL -->
-    <aside class="editor-rail" aria-label="Editor panels">
-      <button type="button" class="rail-btn" data-rail="templates">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
-        <span>Templates</span>
-      </button>
-
-      <button type="button" class="rail-btn is-active" data-rail="elements">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.5"/><path d="M14 5h6v6h-6z"/><path d="M8 14l4 6H4z"/><circle cx="17" cy="17" r="3"/></svg>
-        <span>Elements</span>
-      </button>
-
-      <button type="button" class="rail-btn" data-rail="text">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M8 19h8"/></svg>
-        <span>Text</span>
-      </button>
-
-      <button type="button" class="rail-btn" data-rail="uploads">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-        <span>Uploads</span>
-      </button>
-
-      <button type="button" class="rail-btn" data-rail="tools">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>
-        <span>Tools</span>
-      </button>
-
-      <button type="button" class="rail-btn" data-rail="projects">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        <span>Projects</span>
-      </button>
-    </aside>
 
     <!-- SIDE DRAWER -->
     <section id="editor-drawer" class="editor-drawer" aria-label="Panel options">
@@ -125,47 +146,14 @@
           <p id="el-empty" class="placeholder-note" hidden>No elements match your search.</p>
         </div>
 
-        <h2 class="drawer-heading">Shapes & Elements</h2>
-        <div id="grid-shapes" class="shape-grid"></div>
-        <div id="grid-icons" class="shape-grid"></div>
-
-        <div class="tool-tabs" role="tablist">
-          <button type="button" class="tool-tab active" data-tool="size">Size</button>
-          <button type="button" class="tool-tab" data-tool="bg">Background</button>
-          <button type="button" class="tool-tab" data-tool="shapes">More</button>
+        <!-- the shape and icon grids are filled by script.js; the Shapes and Graphics cards show them -->
+        <div class="el-legacy-grids" hidden>
+          <div id="grid-shapes" class="shape-grid"></div>
+          <div id="grid-icons" class="shape-grid"></div>
         </div>
 
-        <div data-panel="size">
-          <div class="control-group">
-            <h2>Presets</h2>
-            <div id="preset-buttons" class="preset-buttons"></div>
-          </div>
-          <div class="control-group">
-            <h2>Custom size</h2>
-            <form id="custom-size-form" novalidate>
-              <div class="size-inputs">
-                <label>Width (px)
-                  <input type="number" id="custom-width" min="100" max="5000" step="1" value="1080">
-                </label>
-                <label>Height (px)
-                  <input type="number" id="custom-height" min="100" max="5000" step="1" value="1080">
-                </label>
-              </div>
-              <button type="submit" class="btn-apply">Apply size</button>
-              <p id="custom-error" class="form-error" role="alert" hidden></p>
-            </form>
-          </div>
-          <div class="control-group">
-            <h2>Orientation</h2>
-            <div id="orientation-buttons" class="orientation-buttons">
-              <button type="button" data-orientation="portrait">Portrait</button>
-              <button type="button" data-orientation="landscape">Landscape</button>
-            </div>
-            <p id="orientation-note" class="placeholder-note" hidden>Square canvas — width and height are equal.</p>
-          </div>
-        </div>
-
-        <div data-panel="bg" hidden>
+        <h2 class="drawer-heading el-bg-heading">Canvas background</h2>
+        <div data-panel="bg" class="el-bg-panel">
           <div class="control-group">
             <h2>Background</h2>
             <div id="bg-mode" class="bg-mode">
@@ -210,9 +198,7 @@
           </div>
         </div>
 
-        <div data-panel="shapes" hidden>
-          <p class="placeholder-note">Click any shape or icon above to place it on your canvas.</p>
-        </div>
+
       </div>
 
       <!-- 3. TEXT PANEL -->
@@ -294,7 +280,7 @@
             <button type="button" role="menuitem" id="up-menu-banner">Show Background Remover tip</button>
           </div>
         </div>
-        <input type="file" id="upload-image-input" accept="image/*,.pdf,.doc,.docx,.txt,.csv,.svg" multiple hidden>
+        <input type="file" id="upload-image-input" accept="image/*,video/*,.gif,.pdf,.doc,.docx,.txt,.csv,.svg" multiple hidden>
 
         <button type="button" id="up-record-btn" class="drawer-outline-btn up-record-btn" aria-expanded="false" aria-controls="up-record-box">Record yourself</button>
         <div id="up-record-box" class="up-record-box" hidden>
@@ -380,7 +366,7 @@
       </div>
     </section>
 
-    <!-- TOOLS FLOATING DOCK (opens when "Tools" is selected on the rail) -->
+    <!-- TOOLS FLOATING DOCK (opens when "Tools" is selected in the top bar) -->
     <div id="tools-dock" class="tools-dock" hidden>
       <button type="button" id="close-tools-view" class="tools-dock-close" aria-label="Close tools" title="Close tools">&times;</button>
       <div class="tools-pill" role="toolbar" aria-orientation="vertical" aria-label="Canvas tools">

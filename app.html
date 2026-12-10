@@ -19,7 +19,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
         <span>Home</span>
       </a>
-      <a class="nav-link" href="templates.html">
+      <a class="nav-link" href="#templates">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="5"/><rect x="13" y="10" width="8" height="11"/><rect x="3" y="13" width="8" height="8"/></svg>
         <span>Templates</span>
       </a>
@@ -29,7 +29,7 @@
       </a>
       <a class="nav-link" href="about.html">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
-        <span>Guide</span>
+        <span>About</span>
       </a>
     </nav>
 
@@ -45,7 +45,7 @@
 
         <div class="hero-actions">
           <a class="btn-primary" href="studio.html">Start Designing</a>
-          <a class="btn-link" href="templates.html">Browse templates</a>
+          <a class="btn-link" href="#templates">Browse templates</a>
         </div>
 
         <label class="search">
@@ -63,13 +63,16 @@
 
       <!-- Ready-made templates: script.js draws them from TEMPLATES -->
       <section class="block searchable">
-        <h2>Ready-made templates</h2>
+        <h2>Popular templates</h2>
         <div class="row-wrap"><div id="tpl-popular" class="row"></div></div>
       </section>
 
-      <section class="block searchable">
-        <h2>Discover more</h2>
-        <div class="row-wrap"><div id="tpl-more" class="row"></div></div>
+      <!-- Template hub: script.js draws every template; chips filter by category, the search bar filters by name -->
+      <section id="templates" class="block searchable tpl-hub">
+        <h2>Browse templates</h2>
+        <div id="tpl-hub-chips" class="hub-chips" role="group" aria-label="Template categories"></div>
+        <p id="tpl-hub-count" class="tpl-hub-meta" aria-live="polite"></p>
+        <div id="tpl-hub-grid" class="tpl-hub-grid"></div>
       </section>
 
       <section class="block features">
@@ -91,7 +94,7 @@
       </section>
 
       <p id="no-results" class="no-results" hidden>
-        Nothing matches that search. Try "poster", "slide" or "square".
+        Nothing matches that search. Try "poster", "resume", "certificate" or "square".
       </p>
 
     </main>

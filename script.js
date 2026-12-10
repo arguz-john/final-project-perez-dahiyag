@@ -244,7 +244,31 @@
     ["Open House", "flyer-a4", "cream", "frame", "OPEN|HOUSE", "Visit our campus"],
     ["Volunteer Today", "flyer-a4", "forest", "bold", "VOLUNTEER|TODAY", "Help your community"],
     ["Student Card", "business-card", "navy", "split", "STUDENT|CARD", "Your name, grade and section"],
-    ["Club Officer", "business-card", "paper", "band", "CLUB|OFFICER", "Your name and contact"]
+    ["Club Officer", "business-card", "paper", "band", "CLUB|OFFICER", "Your name and contact"],
+    // Resumes
+    ["Clean Resume", "doc-a4", "paper", "split", "YOUR|NAME", "Grade 12 student, Bukidnon"],
+    ["Modern Resume", "doc-letter", "cream", "frame", "YOUR|NAME", "Graphic designer"],
+    ["Blue Profile CV", "doc-a4", "navy", "band", "CURRICULUM|VITAE", "Skills, projects, contact"],
+    ["Creative CV", "doc-a4", "blush", "card", "HELLO,|I AM", "Illustrator and writer"],
+    ["Student Resume", "doc-letter", "mint", "stripes", "STUDENT|RESUME", "Awards and activities"],
+    ["Simple CV", "doc-a4", "sun", "bold", "MY|CV", "Education and experience"],
+    // Banners
+    ["Sale Banner", "web-banner", "coral", "bold", "MEGA|SALE", "Up to 50% off this week"],
+    ["Event Banner", "web-banner", "night", "stripes", "LIVE|EVENT", "Join us this Saturday"],
+    ["Welcome Banner", "web-banner", "ocean", "band", "WELCOME|BACK", "A new school year starts"],
+    ["Channel Cover", "fb-cover", "grape", "bold", "MY|CHANNEL", "New videos every week"],
+    ["Page Cover", "fb-cover", "sun", "split", "OPEN|DAILY", "Visit our shop today"],
+    ["Holiday Banner", "fb-cover", "forest", "frame", "HAPPY|HOLIDAYS", "Season's greetings"],
+    // Flyers
+    ["Club Recruitment", "flyer-a4", "navy", "badge", "JOIN|THE CLUB", "Sign up at the library"],
+    ["Garage Sale", "flyer-a4", "sun", "stripes", "GARAGE|SALE", "Sunday, 8 AM to 2 PM"],
+    ["Fun Fair Flyer", "flyer-a4", "rose", "confetti", "FUN|FAIR", "Games, food and prizes"],
+    ["Tutoring Flyer", "flyer-a4", "mint", "card", "FREE|TUTORING", "Math and science help"],
+    // Cards
+    ["Student Card", "business-card", "navy", "band", "ALEX|REYES", "Student council"],
+    ["Designer Card", "business-card", "cream", "frame", "MAYA|CRUZ", "Graphic designer"],
+    ["Shop Card", "business-card", "coral", "split", "CORNER|SHOP", "Open daily, 9 to 6"],
+    ["Tutor Card", "business-card", "ocean", "bold", "JOSE|SANTOS", "Math tutor"],
   ];
 
   function genTemplate(row) {
@@ -562,6 +586,71 @@
     if (searchInput) searchInput.addEventListener("input", renderGrid);
   }
 
+
+  /* ---------- Homepage template hub: categories + search + one-click open ---------- */
+  const HUB_CATS = [
+    ["Presentations", ["slide"]],
+    ["Posters", ["poster", "poster-a3"]],
+    ["Social media posts", ["square", "story", "ig-portrait", "fb-post", "yt-thumb"]],
+    ["Flyers", ["flyer-a4"]],
+    ["Certificates", ["certificate"]],
+    ["Resumes", ["doc-a4", "doc-letter"]],
+    ["Cards", ["business-card"]],
+    ["Banners", ["web-banner", "fb-cover"]]
+  ];
+
+  function hubCategory(t) {
+    for (let i = 0; i < HUB_CATS.length; i++) {
+      if (HUB_CATS[i][1].indexOf(t.size) !== -1) return HUB_CATS[i][0];
+    }
+    return "Other";
+  }
+
+  function initTemplateHub() {
+    const grid = document.getElementById("tpl-hub-grid");
+    const chipBox = document.getElementById("tpl-hub-chips");
+    const count = document.getElementById("tpl-hub-count");
+    if (!grid || !chipBox) return;
+
+    const tally = {};
+    ALL_TEMPLATES.forEach(function (t) {
+      const p = findPreset(t.size);
+      if (!p) return;
+      const cat = hubCategory(t);
+      tally[cat] = (tally[cat] || 0) + 1;
+      const card = el("a", "tpl hub-tpl");
+      card.href = "studio.html?size=" + t.size + "&template=" + t.id;
+      card.dataset.cat = cat;
+      card.dataset.search = (t.name + " " + cat + " " + p.name + " " + p.width + " " + p.height + " template").toLowerCase();
+      card.innerHTML = templateSVG(t, "hub-");
+      card.appendChild(el("span", "template-name", t.name));
+      card.appendChild(el("span", "template-size", p.name + " \u00B7 " + p.width + " \u00D7 " + p.height));
+      grid.appendChild(card);
+    });
+
+    let active = "All";
+    function show(cat) {
+      active = cat;
+      let n = 0;
+      grid.querySelectorAll(".hub-tpl").forEach(function (c) {
+        const off = cat !== "All" && c.dataset.cat !== cat;
+        if (off) c.setAttribute("data-cat-off", ""); else { c.removeAttribute("data-cat-off"); n++; }
+      });
+      chipBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.cat === cat)); });
+      if (count) count.textContent = n + (n === 1 ? " template" : " templates");
+    }
+
+    const names = ["All"].concat(HUB_CATS.map(function (c) { return c[0]; }).filter(function (n) { return tally[n]; }));
+    names.forEach(function (name) {
+      const b = el("button", "filter-chip", name === "All" ? "All" : name + " (" + tally[name] + ")");
+      b.type = "button";
+      b.dataset.cat = name;
+      b.addEventListener("click", function () { show(name); });
+      chipBox.appendChild(b);
+    });
+    show("All");
+  }
+
   function initHome() {
     const tints = ["#e3ecff", "#efe6ff", "#ffe8ef", "#dcf5ec", "#fff0d4", "#e6f4fb"];
     const tileBox = document.getElementById("quick-start");
@@ -613,7 +702,8 @@
     initSizeModal();
 
     fillTemplateRow("tpl-popular", TEMPLATES.filter(function (t) { return t.hot; }));
-    fillTemplateRow("tpl-more", TEMPLATES.filter(function (t) { return !t.hot; }));
+    if (document.getElementById("tpl-more")) fillTemplateRow("tpl-more", TEMPLATES.filter(function (t) { return !t.hot; }));
+    initTemplateHub();
 
     initHomeSearch();
   }
@@ -1809,6 +1899,18 @@
       star6:         { group: "shapes", label: "6-point star", points: starShape(6, 0.55) },
       burst:         { group: "shapes", label: "Burst", points: starShape(12, 0.75) },
       cross:         { group: "shapes", label: "Cross", points: [[-0.33, -1], [0.33, -1], [0.33, -0.33], [1, -0.33], [1, 0.33], [0.33, 0.33], [0.33, 1], [-0.33, 1], [-0.33, 0.33], [-1, 0.33], [-1, -0.33], [-0.33, -0.33]] },
+      star4:         { group: "shapes", label: "4-point star", points: starShape(4, 0.4) },
+      heptagon:      { group: "shapes", label: "Heptagon", points: regular(7) },
+      pointer:       { group: "icons", label: "Pointer arrow", points: [[-1, -0.6], [0.35, -0.6], [1, 0], [0.35, 0.6], [-1, 0.6]] },
+      arrowdown:     { group: "icons", label: "Arrow down", points: [[-0.3, -1], [0.3, -1], [0.3, 0.2], [0.8, 0.2], [0, 1], [-0.8, 0.2], [-0.3, 0.2]] },
+      arrowdouble:   { group: "icons", label: "Double arrow", points: [[-1, 0], [-0.45, -0.6], [-0.45, -0.3], [0.45, -0.3], [0.45, -0.6], [1, 0], [0.45, 0.6], [0.45, 0.3], [-0.45, 0.3], [-0.45, 0.6]] },
+      ribbon:        { group: "icons", label: "Ribbon", points: [[-0.6, -1], [0.6, -1], [0.6, 1], [0, 0.55], [-0.6, 1]] },
+      moon:          { group: "icons", label: "Moon", points: (function () {
+        const p = [], n = 20;
+        for (let i = 0; i <= n; i++) { const t = -Math.PI / 2 - Math.PI * i / n; p.push([Math.cos(t), Math.sin(t)]); }
+        for (let i = 0; i <= n; i++) { const s = -Math.PI * 1.5 + Math.PI * i / n; p.push([0.55 * Math.cos(s), Math.sin(s)]); }
+        return p;
+      })() },
       heart:         { group: "icons", label: "Heart", points: heartPoints() },
       arrow:         { group: "icons", label: "Arrow right", points: [[-1, -0.3], [0.2, -0.3], [0.2, -0.8], [1, 0], [0.2, 0.8], [0.2, 0.3], [-1, 0.3]] },
       arrowleft:     { group: "icons", label: "Arrow left", points: [[1, -0.3], [-0.2, -0.3], [-0.2, -0.8], [-1, 0], [-0.2, 0.8], [-0.2, 0.3], [1, 0.3]] },
@@ -2556,7 +2658,7 @@
 
   function initEditorChrome() {
       const shell = document.querySelector(".editor-shell");
-      const railButtons = document.querySelectorAll(".rail-btn");
+      const railButtons = document.querySelectorAll(".top-tab");
       const drawerViews = document.querySelectorAll(".drawer-view");
       const collapseBtn = document.getElementById("drawer-collapse-btn");
 
@@ -2601,6 +2703,39 @@
           collapseBtn.innerHTML = collapsed ? "›" : "‹";
         });
       }
+
+      /* ---------- Resize dropdown (top bar): presets, custom size, orientation ---------- */
+      (function initResizeMenu() {
+        const btn = document.getElementById("menu-resize-btn");
+        const menu = document.getElementById("resize-menu");
+        if (!btn || !menu) return;
+        function setOpen(open) {
+          menu.hidden = !open;
+          btn.setAttribute("aria-expanded", String(open));
+          btn.classList.toggle("is-active", open);
+        }
+        btn.addEventListener("click", function (e) { e.stopPropagation(); setOpen(menu.hidden); });
+        document.addEventListener("click", function (e) {
+          if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) setOpen(false);
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && !menu.hidden) { setOpen(false); btn.focus(); }
+        });
+        menu.addEventListener("click", function (e) {
+          if (e.target.closest("#preset-buttons button")) setOpen(false);
+        });
+        menu.addEventListener("submit", function () {
+          setTimeout(function () {
+            const err = document.getElementById("custom-error");
+            if (err && err.hidden) setOpen(false);
+          }, 0);
+        });
+        if (new URLSearchParams(location.search).get("size") === "custom") {
+          setOpen(true);
+          const w = document.getElementById("custom-width");
+          if (w) w.focus();
+        }
+      })();
 
       /* =======================================================
          ELEMENTS DRAWER  (search + 12 sticker categories + item lists)
@@ -3074,6 +3209,482 @@
           }) }
         ];
 
+        /* =====================================================
+           NEW: more icons, free media sites, photo frames
+           ===================================================== */
+        function polar(r, a) { return [r * Math.cos(a), r * Math.sin(a)]; }
+        const GEAR_PTS = (function () {
+          const n = 8, st = PI * 2 / n, p = [];
+          for (let i = 0; i < n; i++) {
+            [[0.7, -0.32], [1, -0.17], [1, 0.17], [0.7, 0.32]].forEach(function (q) { p.push(polar(q[0], i * st + q[1] * st)); });
+          }
+          return p;
+        })();
+        function ovalPts(rx, ry) { return arcPts(0, 0, 1, 0, PI * 2, 40).map(function (p) { return [p[0] * rx, p[1] * ry]; }); }
+
+        const NEW_ICONS = [
+          { label: "Gear", kw: "settings cog tool", build: B(function (u) { return u.path([GEAR_PTS, circPts(0, 0, 0.34)]); }) },
+          { label: "Calendar", kw: "date schedule event day", build: B(function (u) {
+              const k = [u.path([rrPts(-0.9, -0.8, 1.8, 1.75, 0.12), boxPts(-0.75, -0.4, 1.5, 1.2)]), u.rect(-0.56, -1, 0.17, 0.4, 0.05), u.rect(0.39, -1, 0.17, 0.4, 0.05)];
+              [[-0.6, -0.25], [-0.1, -0.25], [0.4, -0.25], [-0.6, 0.3], [-0.1, 0.3]].forEach(function (p) { k.push(u.rect(p[0], p[1], 0.28, 0.28, 0.04)); });
+              return u.g(k);
+          }) },
+          { label: "User profile", kw: "person avatar account people", build: B(function (u) {
+              return u.g([u.circle(0, -0.4, 0.42), u.poly(arcPts(0, 1, 0.9, PI, PI * 2, 20))]);
+          }) },
+          { label: "Folder", kw: "directory files", build: B(function (u) {
+              return u.poly([[-1, -0.7], [-0.25, -0.7], [0, -0.45], [1, -0.45], [1, 0.75], [-1, 0.75]]);
+          }) },
+          { label: "Image", kw: "picture photo gallery", build: B(function (u) {
+              return u.g([u.path([rrPts(-1, -0.8, 2, 1.6, 0.12), boxPts(-0.85, -0.65, 1.7, 1.3)]), u.circle(0.45, -0.3, 0.17),
+                          u.poly([[-0.85, 0.65], [-0.3, -0.1], [0.1, 0.4], [0.35, 0.1], [0.85, 0.65]])]);
+          }) },
+          { label: "Play", kw: "video start media", build: B(function (u) {
+              return u.path([circPts(0, 0, 1), [[-0.3, -0.5], [0.55, 0], [-0.3, 0.5]]]);
+          }) },
+          { label: "Music note", kw: "song audio sound", build: B(function (u) {
+              return u.g([u.circle(-0.45, 0.6, 0.32), u.circle(0.5, 0.4, 0.32),
+                          u.poly([[-0.17, 0.6], [-0.17, -0.7], [0.82, -0.95], [0.82, 0.4], [0.68, 0.4], [0.68, -0.7], [-0.03, -0.52], [-0.03, 0.6]])]);
+          }) },
+          { label: "Home", kw: "house building", build: B(function (u) {
+              return u.path([[[0, -1], [1, -0.1], [0.75, -0.1], [0.75, 0.9], [-0.75, 0.9], [-0.75, -0.1], [-1, -0.1]], boxPts(-0.2, 0.25, 0.4, 0.65)]);
+          }) },
+          { label: "Mail", kw: "email message envelope", build: B(function (u) {
+              return u.g([u.rect(-1, -0.65, 2, 1.3, 0.1), u.poly([[-0.9, -0.55], [0, 0.15], [0.9, -0.55], [0.9, -0.4], [0, 0.3], [-0.9, -0.4]], { fill: WHITE })]);
+          }) },
+          { label: "Bell", kw: "notification alert", build: B(function (u) {
+              return u.g([u.poly(arcPts(0, -0.1, 0.7, PI, PI * 2, 16).concat([[0.7, 0.45], [0.95, 0.65], [-0.95, 0.65], [-0.7, 0.45]])), u.circle(0, 0.85, 0.18)]);
+          }) },
+          { label: "Camera", kw: "photo picture", build: B(function (u) {
+              return u.g([u.rect(-1, -0.5, 2, 1.3, 0.15), u.poly([[-0.4, -0.5], [-0.25, -0.8], [0.25, -0.8], [0.4, -0.5]]),
+                          u.circle(0, 0.15, 0.4, { fill: WHITE }), u.circle(0, 0.15, 0.22)]);
+          }) },
+          { label: "Lock", kw: "secure password", build: B(function (u) {
+              return u.g([u.path([arcBand(0, -0.25, 0.35, 0.6, PI, PI * 2, 16)]), u.rect(-0.6, -0.25, 0.25, 0.4), u.rect(0.35, -0.25, 0.25, 0.4),
+                          u.rect(-0.85, 0, 1.7, 1, 0.12), u.circle(0, 0.4, 0.15, { fill: WHITE })]);
+          }) },
+          { label: "Search", kw: "magnifier find zoom", build: B(function (u) {
+              return u.g([u.path([circPts(-0.2, -0.2, 0.7), circPts(-0.2, -0.2, 0.5)]), u.seg(0.3, 0.3, 0.9, 0.9, 0.28)]);
+          }) },
+          { label: "Globe", kw: "world earth internet", build: B(function (u) {
+              return u.g([u.path([circPts(0, 0, 1), circPts(0, 0, 0.88)]), u.path([ovalPts(0.42, 0.88), ovalPts(0.32, 0.8)]),
+                          u.rect(-0.9, -0.05, 1.8, 0.1), u.rect(-0.05, -0.9, 0.1, 1.8)]);
+          }) },
+          { label: "Book", kw: "read study school", build: B(function (u) {
+              return u.g([u.poly([[-1, -0.7], [-0.05, -0.5], [-0.05, 0.8], [-1, 0.6]]), u.poly([[1, -0.7], [0.05, -0.5], [0.05, 0.8], [1, 0.6]])]);
+          }) },
+          { label: "Light bulb", kw: "idea tip", build: B(function (u) {
+              return u.g([u.circle(0, -0.3, 0.65), u.rect(-0.3, 0.25, 0.6, 0.5, 0.08), u.rect(-0.22, 0.8, 0.44, 0.14, 0.07)]);
+          }) },
+          { label: "Trophy", kw: "award winner prize", build: B(function (u) {
+              return u.g([u.poly([[-0.6, -0.85], [0.6, -0.85], [0.5, 0.1], [0.2, 0.4], [-0.2, 0.4], [-0.5, 0.1]]), u.rect(-0.1, 0.4, 0.2, 0.3),
+                          u.rect(-0.55, 0.7, 1.1, 0.2, 0.05), u.path([arcBand(-0.62, -0.4, 0.22, 0.38, PI / 2, PI * 1.5, 10)]),
+                          u.path([arcBand(0.62, -0.4, 0.22, 0.38, -PI / 2, PI / 2, 10)])]);
+          }) },
+          { label: "Rocket", kw: "launch space startup", build: B(function (u) {
+              return u.g([u.poly([[0, -1], [0.4, -0.35], [0.4, 0.45], [-0.4, 0.45], [-0.4, -0.35]]), u.poly([[-0.4, 0.1], [-0.8, 0.65], [-0.4, 0.45]]),
+                          u.poly([[0.4, 0.1], [0.8, 0.65], [0.4, 0.45]]), u.circle(0, -0.2, 0.18, { fill: WHITE }), u.poly([[-0.2, 0.5], [0.2, 0.5], [0, 0.95]])]);
+          }) },
+          { label: "Flag", kw: "goal banner", build: B(function (u) {
+              return u.g([u.rect(-0.8, -0.95, 0.15, 1.95), u.poly([[-0.65, -0.9], [0.9, -0.9], [0.5, -0.45], [0.9, 0], [-0.65, 0]])]);
+          }) },
+          { label: "Shopping cart", kw: "shop buy store", build: B(function (u) {
+              return u.g([u.poly([[-1, -0.85], [-0.55, -0.85], [-0.35, 0.1], [0.75, 0.1], [0.95, -0.45], [-0.5, -0.45]]), u.circle(-0.25, 0.6, 0.15), u.circle(0.6, 0.6, 0.15)]);
+          }) },
+          { label: "Clock", kw: "time watch", build: B(function (u) {
+              return u.g([u.path([circPts(0, 0, 1), circPts(0, 0, 0.86)]), u.rect(-0.05, -0.6, 0.1, 0.65), u.rect(-0.05, -0.05, 0.5, 0.1)]);
+          }) },
+          { label: "Phone", kw: "mobile device call", build: B(function (u) {
+              return u.g([u.path([rrPts(-0.5, -1, 1, 2, 0.15), boxPts(-0.4, -0.78, 0.8, 1.4)]), u.circle(0, 0.8, 0.07, { fill: WHITE })]);
+          }) },
+          { label: "Smile", kw: "emoji happy face", build: B(function (u) {
+              return u.path([circPts(0, 0, 1), circPts(-0.35, -0.25, 0.13), circPts(0.35, -0.25, 0.13), arcBand(0, 0.05, 0.45, 0.62, 0.2 * PI, 0.8 * PI, 14)]);
+          }) },
+          { label: "Check circle", kw: "done success tick", build: B(function (u) {
+              return u.path([circPts(0, 0, 1), [[-0.55, 0], [-0.4, -0.15], [-0.12, 0.13], [0.45, -0.4], [0.6, -0.25], [-0.12, 0.43]]]);
+          }) },
+          { label: "Target", kw: "bullseye goal aim", build: B(function (u) {
+              return u.path([circPts(0, 0, 1), circPts(0, 0, 0.8), circPts(0, 0, 0.6), circPts(0, 0, 0.4), circPts(0, 0, 0.2)]);
+          }) }
+        ];
+
+        /* ---------- free media websites ---------- */
+        const SITE = {
+          pexels:   { name: "Pexels",             url: "https://www.pexels.com/" },
+          unsplash: { name: "Unsplash",           url: "https://unsplash.com/" },
+          pexvideo: { name: "Pexels Videos",      url: "https://www.pexels.com/videos/" },
+          iconify:  { name: "Iconify / Flaticon", url: "https://www.flaticon.com/authors/iconify" },
+          giphy:    { name: "GIPHY",              url: "https://giphy.com/" }
+        };
+
+        /* ---------- built-in sample items (drawn here, so they work offline and export cleanly) ---------- */
+        function uri(svg) { return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); }
+        const NS_ATTR = ' xmlns="http://www.w3.org/2000/svg"';
+        function scene(c, h) {
+          return uri('<svg' + NS_ATTR + ' viewBox="0 0 800 ' + (h || 520) + '" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient></defs>' +
+            '<rect width="800" height="520" fill="url(#g)"/><circle cx="' + c[6] + '" cy="' + c[7] + '" r="' + c[8] + '" fill="' + c[3] + '"/>' +
+            '<path d="M0 380L160 230 300 350 470 190 640 340 800 260V520H0Z" fill="' + c[4] + '"/><path d="M0 450L200 330 380 430 560 320 800 440V520H0Z" fill="' + c[5] + '"/></svg>');
+        }
+        const SCENES = [
+          ["Mountain lake", "#9fd3ff", "#e8f6ff", "#fff3b0", "#5b7fa8", "#274a78", 610, 120, 60],
+          ["Sunset hills", "#ff9a62", "#ffd9a0", "#fff0c2", "#b2506b", "#4a2c5a", 250, 170, 70],
+          ["Blue hour", "#10224f", "#3b5fb0", "#e8eeff", "#25427a", "#0f1f45", 620, 110, 40],
+          ["Green valley", "#8fd0ff", "#d9f2ff", "#fff7c0", "#4fa36a", "#25663f", 180, 110, 55],
+          ["Desert dunes", "#ffcf8a", "#ffe9bf", "#fff6d6", "#d9914f", "#a95f2c", 640, 130, 65],
+          ["Snowy peaks", "#b9d8ff", "#f2f8ff", "#ffffff", "#8aa6c9", "#5b7597", 400, 100, 45],
+          ["Lavender dusk", "#6a4cc7", "#f2a7d5", "#ffe6a8", "#5a3f9c", "#2f2266", 300, 190, 60],
+          ["Tropical coast", "#58d0e8", "#d6f7ff", "#fff39a", "#2fa37a", "#13694f", 560, 120, 55]
+        ];
+        const PHOTO_SAMPLES = SCENES.map(function (c) { return { name: c[0], url: scene(c), w: 800, h: 520 }; });
+        const VIDEO_SAMPLES = SCENES.slice(0, 6).map(function (c) { return { name: c[0] + " clip", poster: scene(c, 520) }; });
+        const PLACEHOLDER = scene(SCENES[0]);
+
+        function gifArt(inner) { return uri('<svg' + NS_ATTR + ' viewBox="0 0 200 200"><rect width="200" height="200" rx="28" fill="#eaf2ff"/>' + inner + '</svg>'); }
+        function polyStr(list, k) { return list.map(function (p) { return (p[0] * k).toFixed(1) + "," + (p[1] * k).toFixed(1); }).join(" "); }
+        const GIF_SAMPLES = [
+          { name: "Bouncing ball", url: gifArt('<ellipse cx="100" cy="172" rx="34" ry="7" fill="#0b2a5b" opacity=".18"/><circle cx="100" cy="60" r="28" fill="#2f7bff"><animate attributeName="cy" values="60;140;60" dur="1s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".4 0 .6 1;.4 0 .6 1"/></circle>') },
+          { name: "Beating heart", url: gifArt('<path transform="translate(100 105)" d="M0 45C-80 -10 -55 -65 0 -30C55 -65 80 -10 0 45Z" fill="#ff4d7a"><animateTransform attributeName="transform" type="scale" values="1;1.2;1" dur=".9s" additive="sum" repeatCount="indefinite"/></path>') },
+          { name: "Spinning star", url: gifArt('<polygon transform="translate(100 100)" points="' + polyStr(starShape(5, 0.45), 70) + '" fill="#ffc83d"><animateTransform attributeName="transform" type="rotate" values="0;360" dur="3s" additive="sum" repeatCount="indefinite"/></polygon>') },
+          { name: "Loading dots", url: gifArt([50, 100, 150].map(function (x, i) { return '<circle cx="' + x + '" cy="100" r="14" fill="#1d5fd6"><animate attributeName="opacity" values="1;.2;1" dur="1.2s" begin="' + (i * 0.2) + 's" repeatCount="indefinite"/></circle>'; }).join("")) },
+          { name: "Twinkle", url: gifArt('<polygon transform="translate(100 100)" points="' + polyStr(sparklePts(0, 0, 1), 62) + '" fill="#7aa7f0"><animateTransform attributeName="transform" type="scale" values=".6;1.1;.6" dur="1.4s" additive="sum" repeatCount="indefinite"/></polygon>') },
+          { name: "Pulse ring", url: gifArt('<circle cx="100" cy="100" r="20" fill="#2f7bff"/><circle cx="100" cy="100" r="20" fill="none" stroke="#2f7bff" stroke-width="6"><animate attributeName="r" values="20;80" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" repeatCount="indefinite"/></circle>') }
+        ];
+
+        function bgArt(c1, c2, over) {
+          return uri('<svg' + NS_ATTR + ' viewBox="0 0 800 800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient>' +
+            '<pattern id="p" width="40" height="40" patternUnits="userSpaceOnUse">' + (over || "") + '</pattern></defs><rect width="800" height="800" fill="url(#g)"/><rect width="800" height="800" fill="url(#p)"/></svg>');
+        }
+        const DOT = '<circle cx="20" cy="20" r="4" fill="#fff" opacity=".4"/>';
+        const GRID = '<path d="M40 0H0V40" fill="none" stroke="#fff" stroke-width="2" opacity=".35"/>';
+        const STRIPE = '<path d="M-10 50L50 -10" stroke="#fff" stroke-width="10" opacity=".25"/>';
+        const BG_SAMPLES = [
+          { name: "Ocean", url: bgArt("#0b2a5b", "#2f7bff", "") }, { name: "Sky dots", url: bgArt("#2f7bff", "#8ec5ff", DOT) },
+          { name: "Blue grid", url: bgArt("#1d5fd6", "#0b2a5b", GRID) }, { name: "Stripes", url: bgArt("#e8f1ff", "#bfdcff", STRIPE) },
+          { name: "Sunrise", url: bgArt("#ff9a62", "#ffd9a0", DOT) }, { name: "Lavender", url: bgArt("#6a4cc7", "#f2a7d5", "") },
+          { name: "Mint", url: bgArt("#34d399", "#bbf7d0", GRID) }, { name: "Night", url: bgArt("#0f172a", "#334155", DOT) }
+        ];
+
+        /* ---------- helpers that put media on the canvas ---------- */
+        let placedN = 0, idSeq = 0;
+        function uid(p) { return p + Date.now().toString(36) + (idSeq++); }
+
+        function placeImageUrl(url, nw, nh, at) {
+          const W = currentSize.width, H = currentSize.height, m = Math.min(W, H);
+          const ratio = nw && nh ? nw / nh : 1;
+          let w = m * 0.55, h = w / ratio;
+          if (h > H * 0.6) { h = H * 0.6; w = h * ratio; }
+          if (w > W * 0.9) { w = W * 0.9; h = w / ratio; }
+          const off = (placedN++ % 5) * m * 0.03;
+          const cx = at ? at.x : W / 2 + off, cy = at ? at.y : H / 2 + off;
+          const node = svgEl("image", { href: url, x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), width: Math.round(w), height: Math.round(h), class: "canvas-item" });
+          canvas.insertBefore(node, selectionBox);
+          select(node);
+          return node;
+        }
+
+        function placeVideoCard(name, poster) {
+          const W = currentSize.width, H = currentSize.height, m = Math.min(W, H);
+          const w = Math.min(W * 0.7, m * 0.8), h = w * 9 / 16, off = (placedN++ % 5) * m * 0.03;
+          const x = (W - w) / 2 + off, y = (H - h) / 2 + off, id = uid("rv");
+          const g = svgEl("g", { class: "canvas-item", "data-video": name || "video" });
+          const defs = svgEl("defs"), cp = svgEl("clipPath", { id: id });
+          cp.appendChild(svgEl("rect", { x: x, y: y, width: w, height: h, rx: h * 0.06 }));
+          defs.appendChild(cp);
+          g.appendChild(defs);
+          g.appendChild(svgEl("rect", { x: x, y: y, width: w, height: h, rx: h * 0.06, fill: "#0b2a5b" }));
+          g.appendChild(svgEl("image", { href: poster, x: x, y: y, width: w, height: h, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#" + id + ")" }));
+          const bar = h * 0.045, r = h * 0.16, cx = x + w / 2, cy = y + h / 2;
+          g.appendChild(svgEl("rect", { x: x + w * 0.04, y: y + h - bar * 3, width: w * 0.92, height: bar, rx: bar / 2, fill: "#ffffff", "fill-opacity": 0.4 }));
+          g.appendChild(svgEl("rect", { x: x + w * 0.04, y: y + h - bar * 3, width: w * 0.32, height: bar, rx: bar / 2, fill: "#ffffff" }));
+          g.appendChild(svgEl("circle", { cx: cx, cy: cy, r: r, fill: "#0b2a5b", "fill-opacity": 0.72 }));
+          g.appendChild(svgEl("polygon", { points: (cx - r * 0.3) + "," + (cy - r * 0.45) + " " + (cx + r * 0.5) + "," + cy + " " + (cx - r * 0.3) + "," + (cy + r * 0.45), fill: "#ffffff" }));
+          canvas.insertBefore(g, selectionBox);
+          select(g);
+        }
+        window.addEventListener("rear-place-video", function (e) { if (e.detail) placeVideoCard(e.detail.name, e.detail.poster); });
+
+        // the canvas background as a picture: a pattern fill on the existing background rectangle
+        function setBgImage(url) {
+          let defs = document.getElementById("rear-bg-defs");
+          if (!defs) { defs = svgEl("defs", { id: "rear-bg-defs" }); canvas.insertBefore(defs, canvas.firstChild); }
+          let pat = document.getElementById("rear-bg-img");
+          if (!pat) { pat = svgEl("pattern", { id: "rear-bg-img", patternUnits: "userSpaceOnUse" }); pat.appendChild(svgEl("image", { preserveAspectRatio: "xMidYMid slice" })); defs.appendChild(pat); }
+          const im = pat.firstChild;
+          pat.setAttribute("width", currentSize.width); pat.setAttribute("height", currentSize.height);
+          im.setAttribute("width", currentSize.width); im.setAttribute("height", currentSize.height);
+          im.setAttribute("href", url);
+          canvasBg.setAttribute("fill", "url(#rear-bg-img)");
+        }
+        new MutationObserver(function () {
+          const pat = document.getElementById("rear-bg-img");
+          if (!pat) return;
+          const w = canvasBg.getAttribute("width"), h = canvasBg.getAttribute("height");
+          [pat, pat.firstChild].forEach(function (n) { n.setAttribute("width", w); n.setAttribute("height", h); });
+        }).observe(canvasBg, { attributes: true, attributeFilter: ["width", "height"] });
+
+        /* ---------- photo frames (clipPath + image; drop a picture on one to fill it) ---------- */
+        const FRAMES = {
+          circle:  { label: "Circle",         pts: circPts(0, 0, 1) },
+          rounded: { label: "Rounded square", pts: rrPts(-1, -1, 2, 2, 0.28) },
+          arch:    { label: "Arch",           pts: arcPts(0, -0.1, 0.9, PI, PI * 2, 24).concat([[0.9, 1], [-0.9, 1]]) },
+          star:    { label: "Star",           pts: starShape(5, 0.5) },
+          hexagon: { label: "Hexagon",        pts: regular(6, PI / 6) },
+          polaroid:{ label: "Polaroid",       pts: boxPts(-0.78, -0.84, 1.56, 1.4), card: [-0.9, -1, 1.8, 2.1] }
+        };
+
+        function frameParts(kind, cx, cy, r, href, id) {
+          const f = FRAMES[kind], u = U(cx, cy, r), g = svgEl("g");
+          const defs = svgEl("defs"), cp = svgEl("clipPath", { id: id });
+          cp.appendChild(u.poly(f.pts));
+          defs.appendChild(cp);
+          g.appendChild(defs);
+          if (f.card) g.appendChild(u.rect(f.card[0], f.card[1], f.card[2], f.card[3], 0.04, { fill: "#ffffff", stroke: "#dbe8ff", "stroke-width": r * 0.01 }));
+          const xs = f.pts.map(function (p) { return p[0]; }), ys = f.pts.map(function (p) { return p[1]; });
+          const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+          g.appendChild(svgEl("image", {
+            href: href, x: cx + x0 * r, y: cy + y0 * r, width: (x1 - x0) * r, height: (y1 - y0) * r,
+            preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#" + id + ")", "data-frame-img": "1"
+          }));
+          return g;
+        }
+
+        function addFrame(kind) {
+          const W = currentSize.width, H = currentSize.height, m = Math.min(W, H);
+          const off = (placedN++ % 5) * m * 0.03;
+          const g = frameParts(kind, W / 2 + off, H / 2 + off, m * 0.22, PLACEHOLDER, uid("rf"));
+          g.setAttribute("class", "canvas-item");
+          g.setAttribute("data-frame", kind);
+          canvas.insertBefore(g, selectionBox);
+          select(g);
+        }
+
+        function fillFrame(g, url) {
+          const im = g.querySelector("image[data-frame-img]");
+          if (!im) return;
+          im.setAttribute("href", url);
+          g.setAttribute("data-filled", "1");
+          select(g);
+        }
+
+        // copies of a frame or video card must not share one clipPath id
+        new MutationObserver(function (list) {
+          list.forEach(function (m) {
+            m.addedNodes.forEach(function (n) {
+              if (n.nodeType !== 1 || !n.matches || !n.matches("g[data-frame], g[data-video]")) return;
+              const cp = n.querySelector("clipPath");
+              if (!cp || canvas.querySelectorAll('[id="' + cp.id + '"]').length < 2) return;
+              const nid = cp.id + "c" + (idSeq++);
+              cp.id = nid;
+              n.querySelectorAll("[clip-path]").forEach(function (i) { i.setAttribute("clip-path", "url(#" + nid + ")"); });
+            });
+          });
+        }).observe(canvas, { childList: true });
+
+        /* drag a picture (from the drawers, or a file from your computer) onto the canvas */
+        (function initDrop() {
+          const stage = document.getElementById("canvas-zoom-wrap") || canvas;
+          let hot = null;
+          function frameAt(e) {
+            const list = document.elementsFromPoint(e.clientX, e.clientY);
+            for (let i = 0; i < list.length; i++) {
+              const g = list[i].closest && list[i].closest("g[data-frame]");
+              if (g && canvas.contains(g)) return g;
+            }
+            return null;
+          }
+          function wants(e) {
+            const t = e.dataTransfer && Array.from(e.dataTransfer.types || []);
+            return !!t && (t.indexOf("application/x-rear-image") !== -1 || t.indexOf("Files") !== -1);
+          }
+          function mark(g) {
+            if (hot === g) return;
+            if (hot) hot.classList.remove("is-drop-hot");
+            hot = g;
+            if (hot) hot.classList.add("is-drop-hot");
+          }
+          stage.addEventListener("dragover", function (e) {
+            if (!wants(e)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            mark(frameAt(e));
+          });
+          stage.addEventListener("dragleave", function (e) { if (!stage.contains(e.relatedTarget)) mark(null); });
+          stage.addEventListener("drop", function (e) {
+            if (!wants(e)) return;
+            e.preventDefault();
+            const g = frameAt(e);
+            mark(null);
+            const pt = (function () { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * currentSize.width, y: (e.clientY - r.top) / r.height * currentSize.height }; })();
+            function use(url, nw, nh) { if (g) fillFrame(g, url); else placeImageUrl(url, nw, nh, pt); }
+            const drag = window.__rearDrag;
+            if (drag && drag.url) { use(drag.url, drag.w, drag.h); window.__rearDrag = null; return; }
+            const file = Array.from(e.dataTransfer.files || []).filter(function (f) { return f.type && f.type.indexOf("image/") === 0; })[0];
+            if (!file) return;
+            const rd = new FileReader();
+            rd.onload = function () {
+              const im = new Image();
+              im.onload = function () { use(rd.result, im.naturalWidth, im.naturalHeight); };
+              im.src = rd.result;
+            };
+            rd.readAsDataURL(file);
+          });
+        })();
+
+        /* ---------- how each media category fills the drawer ---------- */
+        const myUploads = [];
+        window.addEventListener("rear-upload-added", function (e) {
+          if (!e.detail) return;
+          myUploads.unshift(e.detail);
+          if (openCat && openCat.render) openCategory(openCat);
+        });
+
+        function browseBar(box, sites) {
+          const bar = el("div", "el-browse");
+          const main = el("a", "el-browse-btn", "Browse for more");
+          main.href = sites[0].url; main.target = "_blank"; main.rel = "noopener noreferrer";
+          bar.appendChild(main);
+          const list = el("div", "el-site-links");
+          sites.forEach(function (s) {
+            const a = el("a", "el-site-link", s.name);
+            a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+            list.appendChild(a);
+          });
+          bar.appendChild(list);
+          bar.appendChild(el("p", "el-browse-tip", "Copy or download from the site, then use Upload to add it here."));
+          box.appendChild(bar);
+        }
+        function uploadBtn(box, label) {
+          const b = el("button", "el-upload-btn", label);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            showDrawerView("uploads");
+            const input = document.getElementById("upload-image-input");
+            if (input) input.click();
+          });
+          box.appendChild(b);
+        }
+        function sub(box, text) { box.appendChild(el("h3", "el-media-sub", text)); }
+        function mediaGrid(box) { const g = el("div", "el-media-grid"); box.appendChild(g); return g; }
+        function mediaTile(name, thumb, onClick, drag, badge) {
+          const b = el("button", "el-media-tile");
+          b.type = "button"; b.title = name;
+          b.setAttribute("aria-label", "Add " + name + " to the canvas");
+          const img = document.createElement("img");
+          img.src = thumb; img.alt = ""; img.draggable = false;
+          b.appendChild(img);
+          if (badge) b.appendChild(el("span", "el-media-badge", badge));
+          b.appendChild(el("span", "el-media-cap", name));
+          b.addEventListener("click", onClick);
+          if (drag) {
+            b.draggable = true;
+            b.addEventListener("dragstart", function (e) {
+              window.__rearDrag = drag;
+              e.dataTransfer.setData("application/x-rear-image", "1");
+              e.dataTransfer.effectAllowed = "copy";
+            });
+            b.addEventListener("dragend", function () { window.__rearDrag = null; });
+          }
+          return b;
+        }
+        function uploadsOf(video) {
+          return myUploads.filter(function (u) { return u.kind === "images" && !!u.video === video; });
+        }
+
+        const MEDIA = {
+          photos: function (box) {
+            browseBar(box, [SITE.pexels, SITE.unsplash]);
+            uploadBtn(box, "Upload a photo");
+            const mine = uploadsOf(false);
+            if (mine.length) {
+              sub(box, "Your uploads");
+              const g = mediaGrid(box);
+              mine.forEach(function (u) {
+                g.appendChild(mediaTile(u.name, u.url, function () { placeImageUrl(u.url, u.nw, u.nh); }, { url: u.url, w: u.nw, h: u.nh }));
+              });
+            }
+            sub(box, "Sample photos");
+            box.appendChild(el("p", "placeholder-note", "Click to add, or drag one onto a frame."));
+            const g = mediaGrid(box);
+            PHOTO_SAMPLES.forEach(function (p) {
+              g.appendChild(mediaTile(p.name, p.url, function () { placeImageUrl(p.url, p.w, p.h); }, { url: p.url, w: p.w, h: p.h }));
+            });
+          },
+          videos: function (box) {
+            browseBar(box, [SITE.pexvideo]);
+            uploadBtn(box, "Upload a video");
+            const mine = uploadsOf(true);
+            if (mine.length) {
+              sub(box, "Your videos");
+              const g = mediaGrid(box);
+              mine.forEach(function (u) { g.appendChild(mediaTile(u.name, u.poster, function () { placeVideoCard(u.name, u.poster); }, null, "\u25B6")); });
+            }
+            sub(box, "Sample videos");
+            box.appendChild(el("p", "placeholder-note", "Adds a video preview card to your design."));
+            const g = mediaGrid(box);
+            VIDEO_SAMPLES.forEach(function (v) { g.appendChild(mediaTile(v.name, v.poster, function () { placeVideoCard(v.name, v.poster); }, null, "\u25B6")); });
+          },
+          gifs: function (box) {
+            browseBar(box, [SITE.giphy]);
+            uploadBtn(box, "Upload a GIF");
+            sub(box, "Animated samples");
+            const g = mediaGrid(box);
+            GIF_SAMPLES.forEach(function (x) { g.appendChild(mediaTile(x.name, x.url, function () { placeImageUrl(x.url, 1, 1); }, { url: x.url, w: 1, h: 1 })); });
+          },
+          icons: function (box) {
+            browseBar(box, [SITE.iconify]);
+            uploadBtn(box, "Upload an icon");
+            sub(box, "Icons you can recolor");
+            const g = el("div", "el-item-grid");
+            box.appendChild(g);
+            fillGrid(g, NEW_ICONS);
+          },
+          backgrounds: function (box) {
+            browseBar(box, [SITE.pexels, SITE.unsplash]);
+            const own = el("button", "el-upload-btn", "Upload a background");
+            own.type = "button";
+            const pick = document.createElement("input");
+            pick.type = "file"; pick.accept = "image/*"; pick.hidden = true;
+            pick.addEventListener("change", function () {
+              const f = pick.files && pick.files[0];
+              pick.value = "";
+              if (!f) return;
+              const rd = new FileReader();
+              rd.onload = function () { setBgImage(rd.result); };
+              rd.readAsDataURL(f);
+            });
+            own.addEventListener("click", function () { pick.click(); });
+            box.appendChild(own); box.appendChild(pick);
+            const clear = el("button", "el-upload-btn is-quiet", "Back to color background");
+            clear.type = "button";
+            clear.addEventListener("click", function () { colorInput.dispatchEvent(new Event("input", { bubbles: true })); });
+            box.appendChild(clear);
+            sub(box, "Backgrounds");
+            const g = mediaGrid(box);
+            BG_SAMPLES.forEach(function (b) { g.appendChild(mediaTile(b.name, b.url, function () { setBgImage(b.url); })); });
+          },
+          frames: function (box) {
+            sub(box, "Photo frames");
+            box.appendChild(el("p", "placeholder-note", "Click a frame to add it, then drag a photo onto it."));
+            const g = el("div", "el-media-grid frame-grid");
+            box.appendChild(g);
+            Object.keys(FRAMES).forEach(function (kind) {
+              const b = el("button", "el-media-tile frame-tile");
+              b.type = "button"; b.title = FRAMES[kind].label;
+              b.setAttribute("aria-label", "Add " + FRAMES[kind].label + " photo frame");
+              const svg = svgEl("svg", { viewBox: "-1.1 -1.1 2.2 2.2", "aria-hidden": "true" });
+              svg.appendChild(frameParts(kind, 0, 0, 1, PLACEHOLDER, uid("pv")));
+              b.appendChild(svg);
+              b.appendChild(el("span", "el-media-cap", FRAMES[kind].label));
+              b.addEventListener("click", function () { addFrame(kind); });
+              g.appendChild(b);
+            });
+            sub(box, "Outline frames");
+            const o = el("div", "el-item-grid");
+            box.appendChild(o);
+            fillGrid(o, FRAME_ITEMS);
+          }
+        };
+
         /* ---------- CATEGORIES (exact labels from the screenshot) ---------- */
         const ICON = function (inner) {
           return '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + "</svg>";
@@ -3084,13 +3695,13 @@
             items: shapeItems("shapes").concat(SHAPES_EXTRA) },
           { id: "graphics", label: "Graphics", c1: "#f59e0b", c2: "#ea580c",
             glyph: ICON('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" fill="#fff" stroke="none"/>'),
-            items: shapeItems("icons").concat(GRAPHICS_EXTRA) },
+            items: shapeItems("icons").concat(GRAPHICS_EXTRA, NEW_ICONS) },
           { id: "photos", label: "Photos", c1: "#0284c7", c2: "#6366f1",
             glyph: ICON('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6" fill="#fff"/><path d="M4 18l5-5 4 4 3-3 4 4"/>'),
-            items: PHOTO_ITEMS },
+            items: [], render: MEDIA.photos },
           { id: "videos", label: "Videos", c1: "#7c3aed", c2: "#2f7bff",
             glyph: ICON('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z" fill="#fff"/>'),
-            items: VIDEO_ITEMS },
+            items: [], render: MEDIA.videos },
           { id: "3d", label: "3D", c1: "#4f46e5", c2: "#06b6d4",
             glyph: ICON('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'),
             items: D3_ITEMS },
@@ -3114,7 +3725,16 @@
             items: CHART_ITEMS },
           { id: "frames", label: "Frames", c1: "#0d9488", c2: "#34d399",
             glyph: ICON('<rect x="3" y="3" width="18" height="18" rx="4"/><rect x="8" y="8" width="8" height="8" rx="1.5"/>'),
-            items: FRAME_ITEMS }
+            items: [], render: MEDIA.frames },
+          { id: "gifs", label: "GIFs", c1: "#ec4899", c2: "#8b5cf6",
+            glyph: ICON('<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 10.5H6.5v3H8M10.5 10v4M13 14v-4h2M13 12h1.5"/>'),
+            items: [], render: MEDIA.gifs },
+          { id: "icons", label: "Icons", c1: "#0ea5e9", c2: "#2563eb",
+            glyph: ICON('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'),
+            items: [], render: MEDIA.icons },
+          { id: "backgrounds", label: "Backgrounds", c1: "#6366f1", c2: "#22d3ee",
+            glyph: ICON('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15l5-4 5 4 3-2 5 4"/>'),
+            items: [], render: MEDIA.backgrounds }
         ];
 
         /* ---------- put an item on the canvas ---------- */
@@ -3171,7 +3791,8 @@
         function openCategory(c) {
           openCat = c;
           detailTitle.textContent = c.label;
-          fillGrid(itemGrid, c.items);
+          itemGrid.className = c.render ? "el-media-wrap" : "el-item-grid";
+          if (c.render) { itemGrid.innerHTML = ""; c.render(itemGrid); } else fillGrid(itemGrid, c.items);
           render();
           detailBox.scrollIntoView({ block: "nearest" });
         }
@@ -4015,6 +4636,7 @@
         }
 
         function placeItem(it) {
+          if (it.video) { window.dispatchEvent(new CustomEvent("rear-place-video", { detail: { name: it.name, poster: it.poster } })); return; }
           if (it.kind === "images" || it.poster) placeImage(it.poster || it.url, it.nw, it.nh);
           else placeFileBadge(it.name, it.ext);
         }
@@ -4080,12 +4702,22 @@
             b.appendChild(card);
           }
           b.addEventListener("click", function () { placeItem(it); });
+          if (it.kind === "images" && !it.video) {          // drag a picture onto a photo frame
+            b.draggable = true;
+            b.addEventListener("dragstart", function (e) {
+              window.__rearDrag = { url: it.url, w: it.nw, h: it.nh };
+              e.dataTransfer.setData("application/x-rear-image", "1");
+              e.dataTransfer.effectAllowed = "copy";
+            });
+            b.addEventListener("dragend", function () { window.__rearDrag = null; });
+          }
           return b;
         }
 
         function addItem(it) {
           it.btn = makeThumb(it);
           items.unshift(it);
+          window.dispatchEvent(new CustomEvent("rear-upload-added", { detail: it }));
           render();
         }
 
@@ -4168,7 +4800,33 @@
           return m ? m[1].toLowerCase() : "";
         }
 
+        function readVideo(file) {
+          const v = document.createElement("video");
+          const src = URL.createObjectURL(file);
+          let done = false;
+          v.muted = true; v.preload = "auto"; v.playsInline = true;
+          function finish() {
+            if (done) return;
+            done = true;
+            const w = v.videoWidth || 640, h = v.videoHeight || 360;
+            const c = document.createElement("canvas");
+            c.width = Math.min(w, 640); c.height = Math.round(c.width * h / w);
+            let poster = null;
+            try { c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); poster = c.toDataURL("image/jpeg", 0.8); } catch (e) {}
+            URL.revokeObjectURL(src);
+            if (!poster) { say("Could not make a preview from " + file.name + "."); return; }
+            const it = { kind: "images", video: true, name: file.name, ext: extOf(file.name), url: poster, poster: poster, nw: 16, nh: 9, tags: file.name + " video clip movie" };
+            addItem(it);
+            placeItem(it);
+          }
+          v.onloadeddata = function () { try { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); } catch (e) { finish(); } };
+          v.onseeked = finish;
+          v.onerror = function () { URL.revokeObjectURL(src); say(file.name + " is not a video the browser can play."); };
+          v.src = src;
+        }
+
         function readFile(file) {
+          if (file.type && file.type.indexOf("video/") === 0) { readVideo(file); return; }
           const isImage = (file.type && file.type.indexOf("image/") === 0) || extOf(file.name) === "svg";
           const ext = extOf(file.name);
           const base = file.name + " " + ext + " ";
@@ -4207,7 +4865,7 @@
           const files = Array.from(input.files || []);
           input.value = "";                      // lets you pick the same file again later
           if (!files.length) return;
-          const hasImage = files.some(function (f) { return (f.type && f.type.indexOf("image/") === 0) || extOf(f.name) === "svg"; });
+          const hasImage = files.some(function (f) { return (f.type && (f.type.indexOf("image/") === 0 || f.type.indexOf("video/") === 0)) || extOf(f.name) === "svg"; });
           search.value = "";
           setTab(hasImage ? "images" : "files");
           files.forEach(readFile);
@@ -4635,7 +5293,7 @@
       box.appendChild(b);
       return b;
     });
-    (topbar || document.body).appendChild(box);
+    if (document.getElementById("quick-start")) (topbar || document.body).appendChild(box);   // switcher lives on the homepage only
 
     function apply() {
       const mode = choice === "system" ? (query.matches ? "dark" : "light") : choice;
