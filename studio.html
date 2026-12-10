@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Studio – REAR Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;800&family=Montserrat:wght@400;600;700;800&family=Poppins:wght@400;600;700;800&family=Oswald:wght@400;600;700&family=Bebas+Neue&family=Lobster&family=Pacifico&family=Dancing+Script:wght@400;700&family=Roboto+Slab:wght@400;700;800&family=Lora:ital,wght@0,400;0,700;1,400&family=Merriweather:wght@400;700&family=Raleway:wght@400;600;700;800&family=Cinzel:wght@400;700&family=Space+Mono:wght@400;700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
 </head>
@@ -92,12 +95,35 @@
 
       <!-- 2. ELEMENTS PANEL -->
       <div class="drawer-view is-active" data-drawer-view="elements">
-        <div class="drawer-search-box">
-          <input type="search" id="drawer-el-search" placeholder="Search elements">
+        <div class="drawer-search-box el-search-box">
+          <svg class="el-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="drawer-el-search" placeholder="Search elements" autocomplete="off" aria-label="Search elements">
         </div>
 
-        <h2 class="drawer-heading">Browse categories</h2>
-        <div id="element-category-grid" class="element-cat-grid"></div>
+        <div id="el-browser">
+          <!-- category stickers (script.js fills #element-category-grid) -->
+          <div id="el-home">
+            <h2 class="drawer-heading">Browse categories</h2>
+            <div id="element-category-grid" class="element-cat-grid"></div>
+          </div>
+
+          <!-- items of the category you clicked -->
+          <div id="el-detail" hidden>
+            <div class="el-detail-head">
+              <button type="button" id="el-back" class="el-back-btn" aria-label="Back to categories">‹</button>
+              <h2 id="el-detail-title" class="drawer-heading"></h2>
+            </div>
+            <div id="el-item-grid" class="el-item-grid"></div>
+          </div>
+
+          <!-- search results across every category -->
+          <div id="el-results" hidden>
+            <h2 class="drawer-heading">Elements</h2>
+            <div id="el-results-grid" class="el-item-grid"></div>
+          </div>
+
+          <p id="el-empty" class="placeholder-note" hidden>No elements match your search.</p>
+        </div>
 
         <h2 class="drawer-heading">Shapes & Elements</h2>
         <div id="grid-shapes" class="shape-grid"></div>
@@ -191,108 +217,202 @@
 
       <!-- 3. TEXT PANEL -->
       <div class="drawer-view" data-drawer-view="text">
-        <div class="drawer-search-box">
-          <input type="search" id="drawer-text-search" placeholder="Search fonts and combinations">
+        <div class="drawer-search-box el-search-box">
+          <svg class="el-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="drawer-text-search" placeholder="Search fonts and combinations" autocomplete="off" aria-label="Search fonts and combinations">
         </div>
 
-        <button type="button" id="btn-add-text-box" class="drawer-primary-btn">Add a text box</button>
+        <button type="button" id="btn-add-text-box" class="drawer-primary-btn txt-add-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M8.5 19h7"/></svg>
+          Add a text box
+        </button>
+        <button type="button" id="btn-magic-write" class="drawer-outline-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L16 8l3 3L8 22z" transform="translate(-1 -3)"/><path d="M18 3v4M16 5h4M5 3v3M3.5 4.5h3"/></svg>
+          Magic Write
+        </button>
+        <button type="button" id="btn-brand-fonts" class="drawer-outline-btn">Add your brand fonts</button>
+        <input type="file" id="brand-font-input" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
+        <p id="txt-brand-note" class="placeholder-note txt-note" role="status" hidden></p>
 
-        <h2 class="drawer-heading">Default text styles</h2>
-        <div class="text-add">
-          <button type="button" class="add-text add-heading" data-kind="heading">Add a heading</button>
-          <button type="button" class="add-text add-subheading" data-kind="subheading">Add a subheading</button>
-          <button type="button" class="add-text add-body" data-kind="body">Add a little bit of body text</button>
+        <div id="txt-apply-bar" class="txt-apply-bar" hidden>
+          <span class="txt-apply-label">Text selected</span>
+          <div class="txt-apply-seg" role="group" aria-label="What happens when you click a font">
+            <button type="button" class="is-active" data-txt-mode="insert">Insert new</button>
+            <button type="button" data-txt-mode="apply">Apply to selected</button>
+          </div>
         </div>
 
-        <h2 class="drawer-heading">Dynamic text</h2>
-        <button type="button" id="btn-add-pagenum" class="drawer-mini-card full-width">Add page number</button>
+        <section class="txt-section" data-txt-section>
+          <h2 class="drawer-heading">Default text styles</h2>
+          <div class="text-add">
+            <button type="button" class="add-text add-heading" data-kind="heading" data-search="default text styles add a heading title large bold">Add a heading</button>
+            <button type="button" class="add-text add-subheading" data-kind="subheading" data-search="default text styles add a subheading medium semibold">Add a subheading</button>
+            <button type="button" class="add-text add-body" data-kind="body" data-search="default text styles add a little bit of body text paragraph small regular">Add a little bit of body text</button>
+          </div>
+        </section>
+
+        <section class="txt-section" data-txt-section>
+          <h2 class="drawer-heading">Dynamic text</h2>
+          <button type="button" id="btn-add-pagenum" class="txt-dynamic-card" data-search="dynamic text page numbers page number">
+            <span class="txt-dynamic-thumb" aria-hidden="true"><b>1</b><i>2</i></span>
+            <span class="txt-dynamic-name">Page numbers</span>
+          </button>
+        </section>
+
+        <section class="txt-section" data-txt-section>
+          <h2 class="drawer-heading">Fonts &amp; combinations</h2>
+          <div id="font-combo-grid" class="font-combo-grid"></div>
+        </section>
+
+        <section id="txt-brand-section" class="txt-section" data-txt-section hidden>
+          <h2 class="drawer-heading">Your brand fonts</h2>
+          <div id="brand-font-list" class="font-family-list"></div>
+        </section>
+
+        <section class="txt-section" data-txt-section>
+          <h2 class="drawer-heading">Font library</h2>
+          <div id="font-family-list" class="font-family-list"></div>
+        </section>
+
+        <p id="txt-empty" class="placeholder-note" hidden>No fonts or text styles match your search.</p>
       </div>
 
       <!-- 4. UPLOADS PANEL -->
       <div class="drawer-view" data-drawer-view="uploads">
-        <div class="drawer-search-box">
-          <input type="search" id="drawer-upload-search" placeholder="Search keywords, tags, color">
+        <div class="drawer-search-box el-search-box">
+          <svg class="el-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="drawer-upload-search" placeholder="Search keywords, tags, color" autocomplete="off" aria-label="Search keywords, tags, color">
         </div>
 
-        <label class="drawer-primary-btn upload-file-label">
-          Upload files
-          <input type="file" id="upload-image-input" accept="image/*,.pdf,.doc,.docx,.txt,.csv,.svg" multiple hidden>
-        </label>
-
-        <div class="subtab-row">
-          <button type="button" class="subtab-btn is-active" data-upload-tab="all">All</button>
-          <button type="button" class="subtab-btn" data-upload-tab="images">Images</button>
-          <button type="button" class="subtab-btn" data-upload-tab="files">Files</button>
-        </div>
-
-        <h2 class="drawer-heading">Uploaded items</h2>
-        <div id="uploaded-media-grid" class="uploaded-media-grid">
-          <p class="placeholder-note">No uploaded files or images yet.</p>
-        </div>
-      </div>
-
-      <!-- 5. TOOLS PANEL -->
-      <div class="drawer-view" data-drawer-view="tools">
-        <div class="tools-palette">
-          <div class="tools-palette-top">
-            <span>Canvas tools</span>
-            <button type="button" id="close-tools-view" class="mini-x-btn" aria-label="Close tools">×</button>
+        <div class="up-actions">
+          <button type="button" id="up-upload-btn" class="up-upload-btn">Upload files</button>
+          <button type="button" id="up-more-btn" class="up-more-btn" aria-label="More upload options" aria-haspopup="menu" aria-expanded="false" aria-controls="up-more-menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+          </button>
+          <div id="up-more-menu" class="pj-menu up-menu" role="menu" hidden>
+            <button type="button" role="menuitem" id="up-menu-clear">Clear all uploads</button>
+            <button type="button" role="menuitem" id="up-menu-banner">Show Background Remover tip</button>
           </div>
-          <button type="button" class="tool-dock-btn is-active" data-quick-action="select">Select / Move</button>
-          <button type="button" class="tool-dock-btn" data-quick-action="add-heading">Add Heading</button>
-          <button type="button" class="tool-dock-btn" data-quick-action="add-rect">Add Rectangle</button>
-          <button type="button" class="tool-dock-btn" data-quick-action="add-circle">Add Circle</button>
-          <button type="button" class="tool-dock-btn" data-quick-action="add-star">Add Star</button>
-          <button type="button" class="tool-dock-btn" data-quick-action="clear-items">Clear Canvas</button>
         </div>
+        <input type="file" id="upload-image-input" accept="image/*,.pdf,.doc,.docx,.txt,.csv,.svg" multiple hidden>
+
+        <button type="button" id="up-record-btn" class="drawer-outline-btn up-record-btn" aria-expanded="false" aria-controls="up-record-box">Record yourself</button>
+        <div id="up-record-box" class="up-record-box" hidden>
+          <video id="up-record-video" muted playsinline></video>
+          <div class="up-record-actions">
+            <button type="button" id="up-record-toggle" class="up-record-go">Start recording</button>
+            <button type="button" id="up-record-cancel" class="up-record-cancel">Cancel</button>
+          </div>
+        </div>
+        <p id="up-status" class="placeholder-note up-status" role="status" hidden></p>
+
+        <div class="pj-tabs" role="tablist" aria-label="Upload filters">
+          <button type="button" role="tab" class="pj-tab is-active" data-upload-tab="images" aria-selected="true">Images</button>
+          <button type="button" role="tab" class="pj-tab" data-upload-tab="designs" aria-selected="false">Designs</button>
+          <button type="button" role="tab" class="pj-tab" data-upload-tab="folders" aria-selected="false">Folders</button>
+          <button type="button" role="tab" class="pj-tab" data-upload-tab="files" aria-selected="false">Files</button>
+        </div>
+
+        <div id="up-banner" class="up-banner">
+          <span class="up-banner-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" class="fill"/></svg>
+          </span>
+          <span class="up-banner-text">
+            <strong>Background Remover</strong>
+            <span>Remove the background of your images</span>
+          </span>
+          <button type="button" id="up-banner-close" class="mini-x-btn up-banner-close" aria-label="Dismiss Background Remover tip">&times;</button>
+        </div>
+
+        <div id="uploaded-media-grid" class="up-grid"></div>
+        <p id="up-empty" class="placeholder-note" hidden></p>
       </div>
+
+      <!-- 5. TOOLS: the real panel is the floating dock (#tools-dock) further down -->
+      <div class="drawer-view" data-drawer-view="tools" aria-hidden="true"></div>
 
       <!-- 6. PROJECTS PANEL -->
       <div class="drawer-view" data-drawer-view="projects">
-        <div class="drawer-search-box">
-          <input type="search" id="drawer-project-search" placeholder="Search your content">
+        <div class="drawer-search-box el-search-box">
+          <svg class="el-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="drawer-project-search" placeholder="Search your content" autocomplete="off" aria-label="Search your content">
         </div>
-        <div class="subtab-row">
-          <button type="button" class="subtab-btn is-active" data-proj-tab="all">All</button>
-          <button type="button" class="subtab-btn" data-proj-tab="designs">Designs</button>
-          <button type="button" class="subtab-btn" data-proj-tab="sizes">Sizes</button>
+
+        <div class="pj-workspace-wrap">
+          <button type="button" id="pj-workspace-btn" class="pj-workspace" aria-haspopup="listbox" aria-expanded="false" aria-controls="pj-workspace-menu">
+            <span class="pj-avatar" aria-hidden="true">A</span>
+            <span id="pj-workspace-label" class="pj-workspace-label">Your projects</span>
+            <svg class="pj-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="pj-workspace-menu" class="pj-menu" role="listbox" aria-label="Workspace" hidden>
+            <button type="button" role="option" data-pj-scope="all" aria-selected="true">Your projects</button>
+            <button type="button" role="option" data-pj-scope="recent" aria-selected="false">Recently opened</button>
+          </div>
         </div>
-        <h2 class="drawer-heading">Designs & Sizes</h2>
-        <div id="drawer-project-list" class="drawer-project-grid"></div>
+
+        <div class="pj-tabs" role="tablist" aria-label="Project filters">
+          <button type="button" role="tab" class="pj-tab is-active" data-proj-tab="all" aria-selected="true">All</button>
+          <button type="button" role="tab" class="pj-tab" data-proj-tab="designs" aria-selected="false">Designs</button>
+          <button type="button" role="tab" class="pj-tab" data-proj-tab="folders" aria-selected="false">Folders</button>
+        </div>
+
+        <div id="pj-trail" class="pj-trail" hidden>
+          <button type="button" id="pj-trail-back" class="pj-trail-back" aria-label="Back to all projects">&lsaquo;</button>
+          <strong id="pj-trail-name"></strong>
+        </div>
+
+        <section id="pj-designs" class="pj-section">
+          <div class="pj-head">
+            <h2 class="pj-title">Designs</h2>
+            <button type="button" id="pj-see-all" class="pj-see-all">See all</button>
+          </div>
+          <div id="drawer-project-list" class="pj-grid"></div>
+        </section>
+
+        <section id="pj-folders" class="pj-section">
+          <div class="pj-head">
+            <h2 class="pj-title">Folders</h2>
+          </div>
+          <div id="pj-folder-grid" class="pj-grid"></div>
+        </section>
+
+        <p id="pj-empty" class="placeholder-note" hidden>No projects match your search.</p>
       </div>
     </section>
 
+    <!-- TOOLS FLOATING DOCK (opens when "Tools" is selected on the rail) -->
+    <div id="tools-dock" class="tools-dock" hidden>
+      <button type="button" id="close-tools-view" class="tools-dock-close" aria-label="Close tools" title="Close tools">&times;</button>
+      <div class="tools-pill" role="toolbar" aria-orientation="vertical" aria-label="Canvas tools">
+        <button type="button" class="tool-pill-btn is-active" data-dock-tool="select" aria-pressed="true" title="Select" aria-label="Select">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5l13 6-5.6 1.9-2.4 6.1z"/></svg>
+        </button>
+        <button type="button" class="tool-pill-btn" data-dock-tool="draw" aria-pressed="false" title="Draw" aria-label="Draw">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/><path d="M4 20l4-1" class="a-blue"/></svg>
+        </button>
+        <button type="button" class="tool-pill-btn" data-dock-tool="shapes" aria-pressed="false" title="Add a shape" aria-label="Add a shape">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9.5" width="10" height="10" rx="1.6" class="solid"/><circle cx="14.5" cy="9" r="5.5" class="solid-blue"/></svg>
+        </button>
+        <button type="button" class="tool-pill-btn" data-dock-tool="line" aria-pressed="false" title="Add a line" aria-label="Add a line">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5" class="a-blue thick"/></svg>
+        </button>
+        <button type="button" class="tool-pill-btn" data-dock-tool="sticky" aria-pressed="false" title="Add a sticky note" aria-label="Add a sticky note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v10l-6 6H5z" class="sticky"/><path d="M13 20v-6h6"/></svg>
+        </button>
+        <button type="button" class="tool-pill-btn" data-dock-tool="text" aria-pressed="false" title="Add a text box" aria-label="Add a text box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V4.5h14V7M12 4.5V20M9 20h6" class="a-blue thick"/></svg>
+        </button>
+        <button type="button" class="tool-pill-btn" data-dock-tool="signature" aria-pressed="false" title="Sign or draw a path" aria-label="Sign or draw a path">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c3-8 5-9 5-6s-2 7 1 5 3-5 5-3 1 4 3 2 2-2 3-3"/><path d="M3 20.5h18"/></svg>
+        </button>
+        <button type="button" class="tool-pill-btn" data-dock-tool="table" aria-pressed="false" title="Add a table" aria-label="Add a table">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M3.5 15h17M9.2 4.5v15M14.8 4.5v15"/></svg>
+        </button>
+      </div>
+    </div>
+
     <!-- CENTER STAGE & BOTTOM BAR -->
     <main class="stage-area">
-      <div id="text-toolbar" class="text-toolbar" hidden>
-        <input type="text" id="tb-text" class="text-only tb-wide" aria-label="Text content">
-        <select id="tb-font" class="text-only" aria-label="Font family">
-          <option value="system-ui, -apple-system, sans-serif">Sans</option>
-          <option value="Georgia, serif">Serif</option>
-          <option value="Courier New, monospace">Mono</option>
-        </select>
-        <input type="number" id="tb-size" class="text-only tb-num" min="8" max="1000" aria-label="Font size">
-        <div class="tb-group text-only">
-          <button type="button" id="tb-bold" class="tb-btn" title="Bold"><b>B</b></button>
-          <button type="button" id="tb-italic" class="tb-btn" title="Italic"><i>I</i></button>
-        </div>
-        <div id="tb-align" class="tb-group text-only" role="group" aria-label="Align">
-          <button type="button" class="tb-btn" data-align="start" title="Left">⇤</button>
-          <button type="button" class="tb-btn" data-align="middle" title="Center">↔</button>
-          <button type="button" class="tb-btn" data-align="end" title="Right">⇥</button>
-        </div>
-        <label class="tb-scale shape-only">Size
-          <input type="range" id="tb-scale" min="25" max="300" value="100">
-        </label>
-        <input type="color" id="tb-color" class="tb-color" title="Color" aria-label="Color">
-        <div class="tb-group">
-          <button type="button" id="tb-front" class="tb-btn" title="Bring forward">Front</button>
-          <button type="button" id="tb-back" class="tb-btn" title="Send backward">Back</button>
-        </div>
-        <button type="button" id="tb-duplicate" class="tb-btn" title="Duplicate">Copy</button>
-        <button type="button" id="tb-delete" class="tb-btn tb-danger" title="Delete">Delete</button>
-      </div>
-
       <div class="stage-scroll">
         <p id="size-label" class="size-label"></p>
 
@@ -300,6 +420,7 @@
           <svg id="canvas" viewBox="0 0 1080 1080" role="img" aria-label="Design canvas">
             <rect id="canvas-bg" x="0" y="0" width="1080" height="1080" fill="#ffffff"></rect>
           </svg>
+          <svg id="selection-overlay" class="selection-overlay" viewBox="0 0 1080 1080" aria-hidden="true"></svg>
         </div>
 
         <div class="page-strip">
@@ -330,6 +451,108 @@
         </div>
       </footer>
     </main>
+
+    <!-- PROPERTIES PANEL (shown while something is selected) -->
+    <aside id="props-panel" class="props-panel" aria-label="Element properties">
+      <div id="pp-empty" class="pp-empty">
+        <h2>Properties</h2>
+        <p>Click an element on the canvas to move, resize, rotate and style it.</p>
+      </div>
+
+      <div id="pp-content" hidden>
+      <div class="pp-head">
+        <h2 id="pp-title">Properties</h2>
+        <button type="button" id="pp-close" class="mini-x-btn" aria-label="Deselect (Esc)" title="Deselect (Esc)">×</button>
+      </div>
+      <p id="pp-lock-note" class="placeholder-note" hidden>This element is locked. Unlock it from the toolbar to edit.</p>
+
+      <fieldset id="pp-fields" class="pp-fields">
+
+        <section id="pp-text-sec" class="pp-sec" hidden>
+          <h3>Text</h3>
+          <div id="pp-text-row" class="pp-row">
+            <input type="text" id="pp-text" class="pp-grow" aria-label="Text content">
+          </div>
+          <div class="pp-row">
+            <select id="pp-font" class="pp-grow" aria-label="Font"></select>
+            <input type="number" id="pp-size" class="pp-num" min="8" max="1000" aria-label="Font size">
+          </div>
+          <div class="pp-row">
+            <div class="tb-group">
+              <button type="button" id="pp-bold" class="tb-btn" title="Bold" aria-label="Bold"><b>B</b></button>
+              <button type="button" id="pp-italic" class="tb-btn" title="Italic" aria-label="Italic"><i>I</i></button>
+              <button type="button" id="pp-underline" class="tb-btn" title="Underline" aria-label="Underline"><u>U</u></button>
+            </div>
+            <div id="pp-align" class="tb-group" role="group" aria-label="Align">
+              <button type="button" class="tb-btn" data-align="start" title="Left" aria-label="Align left">⇤</button>
+              <button type="button" class="tb-btn" data-align="middle" title="Center" aria-label="Align center">↔</button>
+              <button type="button" class="tb-btn" data-align="end" title="Right" aria-label="Align right">⇥</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="pp-sec">
+          <h3>Appearance</h3>
+          <div id="pp-fill-row" class="pp-row">
+            <label class="pp-inline">Color <input type="color" id="pp-fill" value="#2f7bff"></label>
+            <label class="pp-inline"><input type="checkbox" id="pp-nofill"> No fill</label>
+          </div>
+          <label class="pp-slider">Opacity <output id="pp-opacity-out">100%</output>
+            <input type="range" id="pp-opacity" min="0" max="100" value="100">
+          </label>
+          <label id="pp-radius-row" class="pp-slider" hidden>Corner radius <output id="pp-radius-out">0px</output>
+            <input type="range" id="pp-radius" min="0" max="200" value="0">
+          </label>
+        </section>
+
+        <section id="pp-border-sec" class="pp-sec">
+          <h3>Border</h3>
+          <div class="pp-row">
+            <label class="pp-inline">Color <input type="color" id="pp-stroke-color" value="#0b2a5b"></label>
+          </div>
+          <label class="pp-slider">Width <output id="pp-stroke-width-out">0px</output>
+            <input type="range" id="pp-stroke-width" min="0" max="40" value="0">
+          </label>
+        </section>
+
+        <section class="pp-sec">
+          <h3>Shadow</h3>
+          <label class="pp-inline"><input type="checkbox" id="pp-shadow-on"> Drop shadow</label>
+          <div id="pp-shadow-body" class="pp-sec-body" hidden>
+            <div class="pp-row">
+              <label class="pp-inline">Color <input type="color" id="pp-shadow-color" value="#000000"></label>
+            </div>
+            <label class="pp-slider">Blur <output id="pp-shadow-blur-out">14px</output>
+              <input type="range" id="pp-shadow-blur" min="0" max="60" value="14">
+            </label>
+            <label class="pp-slider">Offset X <output id="pp-shadow-x-out">8px</output>
+              <input type="range" id="pp-shadow-x" min="-60" max="60" value="8">
+            </label>
+            <label class="pp-slider">Offset Y <output id="pp-shadow-y-out">10px</output>
+              <input type="range" id="pp-shadow-y" min="-60" max="60" value="10">
+            </label>
+          </div>
+        </section>
+
+        <section class="pp-sec">
+          <h3>Arrange</h3>
+          <div id="pp-rot-row" class="pp-row">
+            <label class="pp-inline">Rotation
+              <input type="number" id="pp-rot" class="pp-num" min="0" max="360" step="1" value="0"> °
+            </label>
+          </div>
+          <div id="pp-order" class="pp-order">
+            <button type="button" class="tb-btn" data-order="front">To front</button>
+            <button type="button" class="tb-btn" data-order="forward">Forward</button>
+            <button type="button" class="tb-btn" data-order="backward">Backward</button>
+            <button type="button" class="tb-btn" data-order="back">To back</button>
+          </div>
+        </section>
+
+      </fieldset>
+      </div>
+      <p class="pp-hint">Shift-click to select several. Arrow keys nudge, Shift+arrows nudge by 10. Hold Shift while resizing to keep proportions or while rotating to snap.</p>
+    </aside>
   </div>
 
   <!-- EXPORT / SHARE MODAL -->
@@ -345,6 +568,46 @@
         <button type="button" id="export-confirm" class="btn-apply">Download PNG</button>
       </div>
     </div>
+  </div>
+
+  <!-- FLOATING ACTION TOOLBAR (follows the selected element) -->
+  <div id="float-toolbar" class="float-toolbar" role="toolbar" aria-label="Element actions" hidden>
+    <!-- text controls: only shown while text is selected, right next to the text in the frame -->
+    <div id="ft-text-group" class="ft-text-group" hidden>
+      <select id="tb-font" class="tb-font" aria-label="Font" title="Font"></select>
+      <div class="ft-size" role="group" aria-label="Font size">
+        <button type="button" id="tb-size-dec" class="ft-btn ft-step" title="Smaller" aria-label="Decrease font size">&minus;</button>
+        <input type="number" id="tb-size" class="tb-size" min="8" max="1000" step="1" aria-label="Font size" title="Font size">
+        <button type="button" id="tb-size-inc" class="ft-btn ft-step" title="Bigger" aria-label="Increase font size">+</button>
+      </div>
+      <input type="color" id="tb-color" class="tb-color" value="#0b2a5b" aria-label="Text color" title="Text color">
+      <button type="button" id="tb-bold" class="ft-btn ft-fmt" title="Bold" aria-label="Bold"><b>B</b></button>
+      <button type="button" id="tb-italic" class="ft-btn ft-fmt" title="Italic" aria-label="Italic"><i>I</i></button>
+    </div>
+    <button type="button" class="ft-btn" data-act="duplicate" title="Duplicate (Ctrl+D)" aria-label="Duplicate">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+    </button>
+    <button type="button" class="ft-btn" data-act="flip-h" title="Flip horizontal" aria-label="Flip horizontal">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7L3 17h5z"/><path d="M16 7l5 10h-5z"/></svg>
+    </button>
+    <button type="button" class="ft-btn" data-act="flip-v" title="Flip vertical" aria-label="Flip vertical">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(90 12 12)"><path d="M12 3v18"/><path d="M8 7L3 17h5z"/><path d="M16 7l5 10h-5z"/></g></svg>
+    </button>
+    <span class="ft-sep" aria-hidden="true"></span>
+    <button type="button" class="ft-btn" data-act="backward" title="Send backward" aria-label="Send backward">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14"/><path d="M12 7v12"/><path d="M7 14l5 5 5-5"/></svg>
+    </button>
+    <button type="button" class="ft-btn" data-act="forward" title="Bring forward" aria-label="Bring forward">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21h14"/><path d="M12 17V5"/><path d="M7 10l5-5 5 5"/></svg>
+    </button>
+    <span class="ft-sep" aria-hidden="true"></span>
+    <button type="button" class="ft-btn" data-act="lock" aria-pressed="false" title="Lock" aria-label="Lock">
+      <svg class="ico-unlocked" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>
+      <svg class="ico-locked" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    </button>
+    <button type="button" class="ft-btn ft-danger" data-act="delete" title="Delete (Del)" aria-label="Delete">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+    </button>
   </div>
 
 </body>
