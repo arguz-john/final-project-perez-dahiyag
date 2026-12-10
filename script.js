@@ -129,9 +129,244 @@
       ] }
   ];
 
-  function templateSVG(t) {
+  /* ---------- 92 more templates (so the studio panel has 100) ---------- */
+  const TPL_THEMES = {
+    navy:   { bg: ["#0b2a5b", "#2f7bff"], pat: "rgba(255,255,255,.16)", ink: "#ffffff", sub: "#dbe8ff", acc: "#ffc83d", onAcc: "#0b2a5b", dark: "#0b2a5b" },
+    sun:    { bg: "#ffc83d", ink: "#0b2a5b", sub: "#3a4a6b", acc: "#1d5fd6", onAcc: "#ffffff", dark: "#0b2a5b" },
+    mint:   { bg: ["#00b894", "#0b7a75"], ink: "#ffffff", sub: "#e6fff8", acc: "#ffc83d", onAcc: "#0b3d36", dark: "#065f46" },
+    grape:  { bg: ["#7b5cff", "#2f7bff"], pat: "rgba(255,255,255,.2)", ink: "#ffffff", sub: "#ece6ff", acc: "#ffc83d", onAcc: "#3b2a8c", dark: "#3b2a8c" },
+    rose:   { bg: ["#ffd9e8", "#fff1c9"], ink: "#7a1f4a", sub: "#8a4b6a", acc: "#ff7aa8", onAcc: "#5a0f33", dark: "#7a1f4a" },
+    paper:  { bg: "#f3f7ff", ink: "#0b2a5b", sub: "#4f5f7d", acc: "#1d5fd6", onAcc: "#ffffff", dark: "#0b2a5b" },
+    coral:  { bg: ["#ff6b6b", "#ff9f43"], ink: "#ffffff", sub: "#fff3e6", acc: "#0b2a5b", onAcc: "#ffffff", dark: "#9a2c2c" },
+    night:  { bg: ["#111827", "#312e81"], pat: "rgba(255,255,255,.08)", patType: "grid", ink: "#ffffff", sub: "#c7d2fe", acc: "#fbbf24", onAcc: "#1e1b4b", dark: "#1e1b4b" },
+    forest: { bg: ["#14532d", "#16a34a"], ink: "#ffffff", sub: "#dcfce7", acc: "#fde047", onAcc: "#14532d", dark: "#14532d" },
+    cream:  { bg: "#fffdf5", ink: "#3b2a1a", sub: "#7a6650", acc: "#d97706", onAcc: "#ffffff", dark: "#3b2a1a" },
+    ocean:  { bg: ["#0ea5e9", "#1d4ed8"], pat: "rgba(255,255,255,.14)", ink: "#ffffff", sub: "#e0f2fe", acc: "#ffffff", onAcc: "#0b2a5b", dark: "#0c3b8f" },
+    blush:  { bg: "#fdf2f8", ink: "#831843", sub: "#9d4a6e", acc: "#ec4899", onAcc: "#ffffff", dark: "#831843" }
+  };
+
+  // [name, size, theme, layout, "LINE 1|LINE 2", subtitle]
+  const EXTRA_TEMPLATE_ROWS = [
+    // Posters
+    ["Spelling Bee", "poster", "grape", "bold", "SPELLING|BEE", "Grade 4 and 5 finals"],
+    ["Math Olympiad", "poster", "navy", "badge", "MATH|OLYMPIAD", "Register by Friday"],
+    ["Earth Day", "poster", "forest", "bold", "EARTH|DAY", "Plant. Recycle. Repeat."],
+    ["Art Exhibit", "poster", "cream", "frame", "ART|EXHIBIT", "Student works on display"],
+    ["Sports Fest", "poster", "coral", "stripes", "SPORTS|FEST", "Bring your team spirit"],
+    ["Foundation Day", "poster", "ocean", "badge", "FOUNDATION|DAY", "Celebrating our school"],
+    ["Bake Sale", "poster", "rose", "card", "BAKE|SALE", "Proceeds support the library"],
+    ["Career Talk", "poster", "paper", "split", "CAREER|TALK", "Meet local professionals"],
+    ["Movie Night", "poster", "night", "bold", "MOVIE|NIGHT", "Popcorn is on us"],
+    ["Clean-Up Drive", "poster", "mint", "band", "CLEAN-UP|DRIVE", "Saturday, 7 AM"],
+    ["Quiz Bee", "poster", "sun", "stripes", "QUIZ|BEE", "Test your brain"],
+    ["Book Fair", "poster", "blush", "confetti", "BOOK|FAIR", "Find your next story"],
+    ["Lost and Found", "poster", "paper", "frame", "LOST &|FOUND", "Ask at the front office"],
+    ["Blood Drive", "poster", "coral", "badge", "BLOOD|DRIVE", "Give a little, save a lot"],
+    ["Talent Show", "poster", "grape", "confetti", "TALENT|SHOW", "Auditions open now"],
+    ["Nutrition Month", "poster", "forest", "split", "NUTRITION|MONTH", "Eat well, learn well"],
+    ["Buwan ng Wika", "poster", "ocean", "band", "BUWAN NG|WIKA", "Wikang Filipino"],
+    ["Graduation Day", "poster", "night", "frame", "GRADUATION|DAY", "Class of 2027"],
+    ["Fun Run", "poster", "sun", "bold", "FUN|RUN", "5K around the campus"],
+    ["Science Expo", "poster", "navy", "split", "SCIENCE|EXPO", "Experiments and demos"],
+    // Slides
+    ["Group Report", "slide", "navy", "split", "GROUP|REPORT", "Members and topic"],
+    ["Lab Report", "slide", "paper", "band", "LAB|REPORT", "Hypothesis, method, results"],
+    ["History Timeline", "slide", "cream", "stripes", "HISTORY|TIMELINE", "Key events and dates"],
+    ["Thesis Defense", "slide", "night", "bold", "THESIS|DEFENSE", "Your research title here"],
+    ["About Me", "slide", "mint", "badge", "ABOUT|ME", "Name, hobbies and goals"],
+    ["Book Review", "slide", "rose", "split", "BOOK|REVIEW", "Title, author, rating"],
+    ["Math Lesson", "slide", "ocean", "frame", "MATH|LESSON", "Today's topic"],
+    ["Field Trip Recap", "slide", "sun", "card", "FIELD TRIP|RECAP", "What we saw and learned"],
+    ["Research Findings", "slide", "grape", "bold", "RESEARCH|FINDINGS", "Key takeaways"],
+    ["Weekly Update", "slide", "coral", "band", "WEEKLY|UPDATE", "Wins, tasks and next steps"],
+    ["Meet the Team", "slide", "blush", "split", "MEET THE|TEAM", "Roles and contact"],
+    ["Health Class", "slide", "forest", "stripes", "HEALTH|CLASS", "Stay active, stay safe"],
+    ["Business Plan", "slide", "paper", "bold", "BUSINESS|PLAN", "Problem, solution, market"],
+    ["Geography Quiz", "slide", "navy", "confetti", "GEOGRAPHY|QUIZ", "Name that country"],
+    ["Poetry Reading", "slide", "cream", "card", "POETRY|READING", "Verses and voices"],
+    ["Climate Report", "slide", "ocean", "badge", "CLIMATE|REPORT", "Causes and solutions"],
+    ["Student Council", "slide", "grape", "frame", "STUDENT|COUNCIL", "Plans for the year"],
+    ["Thank You", "slide", "sun", "bold", "THANK|YOU!", "Questions are welcome"],
+    ["Agenda", "slide", "night", "stripes", "TODAY'S|AGENDA", "Topics we will cover"],
+    ["Case Study", "slide", "mint", "split", "CASE|STUDY", "Background and analysis"],
+    // Square posts
+    ["Motivation Monday", "square", "sun", "bold", "MOTIVATION|MONDAY", "Start the week strong"],
+    ["Happy Birthday", "square", "rose", "confetti", "HAPPY|BIRTHDAY", "Make a wish!"],
+    ["Study Tips", "square", "paper", "card", "STUDY|TIPS", "Small habits, big grades"],
+    ["Club Announcement", "square", "grape", "badge", "CLUB|NEWS", "Meeting this Friday"],
+    ["Fun Fact", "square", "ocean", "frame", "FUN|FACT", "Did you know?"],
+    ["Weekend Vibes", "square", "coral", "confetti", "WEEKEND|VIBES", "Rest. Recharge. Repeat."],
+    ["Thank You Teacher", "square", "blush", "card", "THANK YOU|TEACHER", "For every lesson"],
+    ["Now Hiring", "square", "navy", "split", "NOW|HIRING", "Join our team"],
+    ["Quote Night", "square", "night", "frame", "STAY|CURIOUS", "Ask. Learn. Share."],
+    ["Sale Today", "square", "coral", "bold", "BIG|SALE", "Today only"],
+    ["Meet Our Member", "square", "mint", "badge", "MEET OUR|MEMBER", "Member of the month"],
+    ["Grand Opening", "square", "cream", "frame", "GRAND|OPENING", "Come celebrate with us"],
+    ["Poll Time", "square", "grape", "stripes", "POLL|TIME", "Vote in the comments"],
+    ["Reminder", "square", "sun", "band", "REMINDER", "Submit before Friday"],
+    ["Congrats Grad", "square", "forest", "confetti", "CONGRATS|GRAD!", "You did it"],
+    ["Tutoring Open", "square", "paper", "bold", "FREE|TUTORING", "After class, Room 5"],
+    ["Giveaway", "square", "rose", "badge", "GIVEAWAY", "Follow and share to win"],
+    ["New Arrival", "square", "ocean", "split", "NEW|ARRIVAL", "Now available"],
+    ["Good Vibes", "square", "blush", "bold", "GOOD|VIBES", "Only good vibes today"],
+    ["Team Spirit", "square", "navy", "stripes", "TEAM|SPIRIT", "Go go go!"],
+    // Stories
+    ["Event Reminder", "story", "grape", "badge", "EVENT|TODAY", "See you at 3 PM"],
+    ["Study Break", "story", "mint", "bold", "STUDY|BREAK", "Stretch. Snack. Smile."],
+    ["Poll of the Day", "story", "sun", "card", "POLL OF|THE DAY", "Tap to vote"],
+    ["Countdown", "story", "night", "bold", "3 DAYS|TO GO", "Mark your calendar"],
+    ["Tip of the Day", "story", "rose", "frame", "TIP OF|THE DAY", "Plan your week on Sunday"],
+    ["Swipe Up", "story", "ocean", "stripes", "SWIPE|UP", "More inside"],
+    ["Behind the Scenes", "story", "coral", "confetti", "BEHIND THE|SCENES", "A peek at our work"],
+    ["Question Box", "story", "paper", "band", "ASK ME|ANYTHING", "Drop your questions"],
+    ["Shoutout", "story", "blush", "badge", "SHOUT|OUT!", "You are awesome"],
+    ["Meet and Greet", "story", "forest", "split", "MEET AND|GREET", "New members welcome"],
+    ["Weekend Plans", "story", "cream", "frame", "WEEKEND|PLANS", "What are you up to?"],
+    ["Big News", "story", "navy", "bold", "BIG|NEWS", "Stay tuned"],
+    // Certificates
+    ["Honor Roll", "certificate", "cream", "frame", "HONOR|ROLL", "Presented to Your Name"],
+    ["Best in Math", "certificate", "paper", "band", "BEST IN|MATH", "Presented to Your Name"],
+    ["Perfect Attendance", "certificate", "sun", "frame", "PERFECT|ATTENDANCE", "Awarded to Your Name"],
+    ["Participation", "certificate", "rose", "card", "PARTICIPATION|AWARD", "Thank you, Your Name"],
+    ["Leadership Award", "certificate", "navy", "frame", "LEADERSHIP|AWARD", "Presented to Your Name"],
+    ["Reading Champion", "certificate", "mint", "band", "READING|CHAMPION", "Awarded to Your Name"],
+    ["Art Excellence", "certificate", "blush", "frame", "ART|EXCELLENCE", "Presented to Your Name"],
+    ["Sports Medal", "certificate", "night", "card", "SPORTS|MEDAL", "Awarded to Your Name"],
+    // Other sizes
+    ["Open Enrollment", "ig-portrait", "ocean", "split", "OPEN|ENROLLMENT", "Apply this month"],
+    ["Student Spotlight", "ig-portrait", "rose", "badge", "STUDENT|SPOTLIGHT", "Meet this week's star"],
+    ["Weekly Schedule", "ig-portrait", "paper", "card", "WEEKLY|SCHEDULE", "Classes and events"],
+    ["Event Invite", "fb-post", "grape", "bold", "YOU'RE|INVITED", "Saturday at 4 PM"],
+    ["Fundraiser", "fb-post", "mint", "band", "FUND|RAISER", "Every peso counts"],
+    ["School News", "fb-post", "sun", "stripes", "SCHOOL|NEWS", "Latest updates"],
+    ["Tutorial Time", "yt-thumb", "coral", "bold", "HOW TO|STUDY", "5 easy steps"],
+    ["Vlog Day", "yt-thumb", "night", "confetti", "DAY IN|MY LIFE", "School edition"],
+    ["Open House", "flyer-a4", "cream", "frame", "OPEN|HOUSE", "Visit our campus"],
+    ["Volunteer Today", "flyer-a4", "forest", "bold", "VOLUNTEER|TODAY", "Help your community"],
+    ["Student Card", "business-card", "navy", "split", "STUDENT|CARD", "Your name, grade and section"],
+    ["Club Officer", "business-card", "paper", "band", "CLUB|OFFICER", "Your name and contact"]
+  ];
+
+  function genTemplate(row) {
+    const name = row[0], size = row[1], T = TPL_THEMES[row[2]], layout = row[3];
+    const lines = row[4].split("|"), sub = row[5];
+    const p = findPreset(size), W = p.width, H = p.height;
+    const land = W / H > 1.2, tall = H / W > 1.5, ratio = H / W;
+    const starOn = T.acc === "#ffffff" ? T.dark : "#ffffff";
+    const TS = land ? 0.08 : tall ? 0.14 : 0.11;
+    const els = [];
+
+    function R(x, y, w, h, f, o, rx) { els.push({ k: "r", x: x, y: y, w: w, h: h, f: f, o: o, rx: rx }); }
+    function C(x, y, r, f, o) { els.push({ k: "c", x: x, y: y, r: r, f: f, o: o }); }
+    function S(x, y, r, f, o) { els.push({ k: "s", x: x, y: y, r: r, f: f, o: o }); }
+    function Tx(x, y, s, f, v, a, b) { els.push({ k: "t", x: x, y: y, s: s, f: f, v: v, a: a, b: b }); }
+
+    // Title lines + subtitle stacked around the vertical centre cy. Sizes shrink so text fits availW.
+    function block(x, cy, availW, align, titleColor, subColor, withSub) {
+      let s = TS;
+      lines.forEach(function (l) { s = Math.min(s, availW / (0.68 * l.length)); });
+      const ss = Math.min(s * 0.4, availW / (0.56 * sub.length));
+      const lh = s * W / H * 1.08, slh = ss * W / H;
+      const total = lh * lines.length + (withSub === false ? 0 : slh * 2);
+      let y = cy - total / 2 + lh * 0.8;
+      const top = y - lh * 0.8;
+      lines.forEach(function (l) { Tx(x, y, s, titleColor, l, align); y += lh; });
+      const lastBase = y - lh, subY = lastBase + slh * 2;
+      if (withSub !== false) Tx(x, subY, ss, subColor, sub, align, 0);
+      return { top: top, bottom: subY, s: s, ss: ss };
+    }
+
+    if (layout === "bold") {
+      C(0.9, 0.12, 0.26, T.acc, 0.9); S(0.9, 0.12, 0.12, starOn); C(0.08, 0.97, 0.2, T.ink, 0.1);
+      const b = block(0.1, land ? 0.5 : tall ? 0.6 : 0.56, land ? 0.6 : 0.8, "start", T.ink, T.sub);
+      R(0.1, b.top - 0.05, 0.16, 0.01, T.acc);
+    } else if (layout === "split") {
+      if (land) {
+        R(0, 0, 0.36, 1, T.acc); C(0.18, 0.5, 0.26, "#ffffff", 0.2); S(0.18, 0.5, 0.14, starOn);
+        block(0.42, 0.5, 0.5, "start", T.ink, T.sub);
+      } else {
+        R(0, 0, 1, 0.36, T.acc); C(0.5, 0.18, 0.15, "#ffffff", 0.2); S(0.5, 0.18, 0.08, starOn);
+        block(0.5, tall ? 0.66 : 0.68, 0.84, "m", T.ink, T.sub);
+      }
+    } else if (layout === "card") {
+      C(0.1, 0.12, 0.2, T.acc, 0.9); C(0.92, 0.9, 0.26, T.ink, 0.14);
+      const top = land ? 0.14 : tall ? 0.28 : 0.24, h = land ? 0.72 : tall ? 0.44 : 0.52;
+      R(0.08, top, 0.84, h, "#ffffff", 1, 0.03); S(0.5, top, 0.07, T.acc);
+      block(0.5, top + h / 2 + 0.02, 0.72, "m", T.dark, "#4f5f7d");
+    } else if (layout === "frame") {
+      const mx = 0.04, my = 0.04 * W / H, bw = 0.012, bh = bw * W / H;
+      R(mx, my, 1 - 2 * mx, 1 - 2 * my, T.acc, 1, 0.01);
+      R(mx + bw, my + bh, 1 - 2 * mx - 2 * bw, 1 - 2 * my - 2 * bh, "#ffffff", 1, 0.008);
+      S(0.5, land ? 0.22 : 0.2, 0.06, T.acc);
+      block(0.5, land ? 0.58 : 0.56, 0.7, "m", T.dark, "#4f5f7d");
+    } else if (layout === "band") {
+      const bandH = land ? 0.46 : tall ? 0.3 : 0.34;
+      R(0, 0, 1, bandH, T.acc);
+      block(0.08, bandH / 2, 0.7, "start", T.onAcc, T.onAcc, false);
+      C(0.88, bandH, 0.11, T.ink, 0.95); S(0.88, bandH, 0.06, T.acc);
+      const ss = Math.min(0.04, 0.8 / (0.56 * sub.length));
+      Tx(0.08, bandH + 0.14, ss, T.sub, sub, "start", 0);
+      R(0, 0.94, 1, 0.06, T.acc);
+    } else if (layout === "badge") {
+      if (land) {
+        C(0.2, 0.5, 0.38, "#ffffff", 0.12); C(0.2, 0.5, 0.3, T.acc); S(0.2, 0.5, 0.17, starOn);
+        block(0.44, 0.5, 0.5, "start", T.ink, T.sub);
+      } else {
+        const r1 = ratio >= 1.3 ? 0.3 : 0.26, cy = ratio >= 1.3 ? 0.3 : 0.27;
+        C(0.5, cy, r1, "#ffffff", 0.14); C(0.5, cy, r1 * 0.75, T.acc); S(0.5, cy, r1 * 0.4, starOn);
+        block(0.5, 0.72, 0.84, "m", T.ink, T.sub);
+      }
+    } else if (layout === "stripes") {
+      R(0, 0.8, 1, 0.07, T.acc); R(0, 0.88, 1, 0.05, T.ink, 0.5); R(0, 0.95, 1, 0.05, T.acc, 0.7);
+      S(0.88, 0.14, 0.07, T.acc); C(0.78, 0.16, 0.035, T.ink, 0.25);
+      R(0.08, 0.14, 0.12, 0.012, T.acc);
+      block(0.08, land ? 0.45 : 0.42, 0.8, "start", T.ink, T.sub);
+    } else if (layout === "confetti") {
+      let seed = 0;
+      for (let i = 0; i < name.length; i++) seed = (seed * 31 + name.charCodeAt(i)) % 2147483647;
+      const rnd = function () { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+      const colors = [T.acc, T.ink, T.acc, T.ink];
+      let placed = 0, tries = 0;
+      while (placed < 16 && tries < 200) {
+        tries++;
+        const x = rnd(), y = rnd();
+        if (x > 0.08 && x < 0.92 && y > 0.27 && y < 0.73) continue;
+        const col = colors[placed % 4];
+        if (placed % 3 === 0) S(x, y, 0.03 + rnd() * 0.03, col, 0.9);
+        else C(x, y, 0.012 + rnd() * 0.03, col, placed % 2 ? 0.55 : 0.9);
+        placed++;
+      }
+      block(0.5, 0.5, 0.8, "m", T.ink, T.sub);
+    }
+
+    const out = { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: name, size: size, bg: T.bg, els: els };
+    if (T.pat) out.pat = { color: T.pat, type: T.patType };
+    return out;
+  }
+
+  const ALL_TEMPLATES = TEMPLATES.concat(EXTRA_TEMPLATE_ROWS.map(genTemplate));
+
+  /* ---------- Recently used templates (remembered in this browser) ---------- */
+  const RECENT_KEY = "rear-recent-templates";
+
+  function getRecentIds() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      return list.filter(function (id) { return ALL_TEMPLATES.some(function (t) { return t.id === id; }); });
+    } catch (e) { return []; }
+  }
+
+  function saveRecentIds(list) {
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 12))); } catch (e) {}
+  }
+
+  function pushRecentTemplate(id) {
+    saveRecentIds([id].concat(getRecentIds().filter(function (x) { return x !== id; })));
+  }
+
+  function templateSVG(t, prefix) {
     const p = findPreset(t.size), W = p.width, H = p.height, m = Math.min(W, H);
-    const gid = "bg-" + t.id;
+    const gid = (prefix || "") + "bg-" + t.id;
     let defs = "", body = "", fill = t.bg;
 
     if (Array.isArray(t.bg)) {
@@ -807,6 +1042,8 @@
 
     function loadTemplate(t) {
       const preset = findPreset(t.size);
+      pushRecentTemplate(t.id);
+      window.dispatchEvent(new Event("rear-template-used"));
 
       applySize(preset.width, preset.height, preset.name, preset.id);
 
@@ -1271,7 +1508,7 @@
     initExport();
 
     const params = new URLSearchParams(window.location.search);
-    const template = TEMPLATES.find(function (t) { return t.id === params.get("template"); });
+    const template = ALL_TEMPLATES.find(function (t) { return t.id === params.get("template"); });
     const startPreset = (template && findPreset(template.size)) ||
       findPreset(params.get("size")) || findPreset(DEFAULT_PRESET_ID);
 
@@ -1291,6 +1528,489 @@
 
     if (params.get("size") === "custom") {
       widthInput.focus();
+    }
+
+    initEditorChrome();
+
+  function initEditorChrome() {
+      const shell = document.querySelector(".editor-shell");
+      const railButtons = document.querySelectorAll(".rail-btn");
+      const drawerViews = document.querySelectorAll(".drawer-view");
+      const collapseBtn = document.getElementById("drawer-collapse-btn");
+
+      function showDrawerView(name) {
+        if (shell && shell.classList.contains("is-collapsed")) {
+          shell.classList.remove("is-collapsed");
+          if (collapseBtn) collapseBtn.innerHTML = "‹";
+        }
+        railButtons.forEach(function (btn) {
+          btn.classList.toggle("is-active", btn.dataset.rail === name);
+        });
+        drawerViews.forEach(function (view) {
+          view.classList.toggle("is-active", view.dataset.drawerView === name);
+        });
+      }
+
+      railButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          showDrawerView(btn.dataset.rail);
+        });
+      });
+
+      if (collapseBtn && shell) {
+        collapseBtn.addEventListener("click", function () {
+          const collapsed = shell.classList.toggle("is-collapsed");
+          collapseBtn.innerHTML = collapsed ? "›" : "‹";
+        });
+      }
+
+      // Element categories gaya ng image_e0add9.png (clickable para mag-add ng element/shape)
+      const elCatGrid = document.getElementById("element-category-grid");
+      const CAT_ITEMS = [
+        { label: "Shapes", tag: "SHP", shapeKey: "rectangle", bg: "linear-gradient(135deg, #1d5fd6, #38bdf8)" },
+        { label: "Graphics", tag: "GFX", shapeKey: "star", bg: "linear-gradient(135deg, #f59e0b, #ea580c)" },
+        { label: "Photos", tag: "IMG", shapeKey: "rounded", bg: "linear-gradient(135deg, #0284c7, #6366f1)" },
+        { label: "Badges", tag: "BDG", shapeKey: "hexagon", bg: "linear-gradient(135deg, #7c3aed, #2f7bff)" },
+        { label: "3D", tag: "3D", shapeKey: "diamond", bg: "linear-gradient(135deg, #4f46e5, #06b6d4)" },
+        { label: "Arrows", tag: "ARR", shapeKey: "arrow", bg: "linear-gradient(135deg, #0d9488, #2563eb)" },
+        { label: "Stickers", tag: "STK", shapeKey: "heart", bg: "linear-gradient(135deg, #2563eb, #60a5fa)" },
+        { label: "Icons", tag: "ICO", shapeKey: "bolt", bg: "linear-gradient(135deg, #d97706, #facc15)" },
+        { label: "Frames", tag: "FRM", shapeKey: "square", bg: "linear-gradient(135deg, #1e40af, #3b82f6)" }
+      ];
+      if (elCatGrid) {
+        CAT_ITEMS.forEach(function (c) {
+          const btn = el("button", "el-cat-card");
+          btn.type = "button";
+          const box = el("span", "el-sticker-box", c.tag);
+          box.style.background = c.bg;
+          btn.appendChild(box);
+          btn.appendChild(el("span", "", c.label));
+          btn.addEventListener("click", function () {
+            addShape(c.shapeKey);
+          });
+          elCatGrid.appendChild(btn);
+        });
+      }
+
+      // ---------- Templates panel: Recently used, Suggested, More templates ----------
+      const tplBox = document.getElementById("drawer-tpl-sections");
+      const tplSearch = document.getElementById("drawer-tpl-search");
+      const drawerEl = document.getElementById("editor-drawer");
+      const MAIN_SIZES = ["poster", "slide", "square", "story", "certificate"];
+      const CHUNK = 20;
+      let activeTplChip = "all";
+      let moreObserver = null;
+      let recentSection = null;
+
+      // Two columns; each new card goes into the shorter column, so cards of different shapes pack neatly.
+      function makeMasonry() {
+        const wrap = el("div", "tpl-masonry");
+        const cols = [el("div", "tpl-col"), el("div", "tpl-col")];
+        const heights = [0, 0];
+        cols.forEach(function (c) { wrap.appendChild(c); });
+        wrap.addCard = function (card, t) {
+          const p = findPreset(t.size);
+          const i = heights[0] <= heights[1] ? 0 : 1;
+          cols[i].appendChild(card);
+          heights[i] += p.height / p.width + 0.1;
+        };
+        return wrap;
+      }
+
+      function makeTplCard(t, prefix) {
+        const p = findPreset(t.size);
+        const card = el("button", "drawer-tpl-card");
+        card.type = "button";
+        card.title = t.name + " \u00B7 " + p.name;
+        card.setAttribute("aria-label", "Use template " + t.name);
+        card.innerHTML = templateSVG(t, prefix);
+        card.appendChild(el("span", "drawer-tpl-name", t.name));
+        card.addEventListener("click", function () { loadTemplate(t); });
+        return card;
+      }
+
+      function sectionHead(title, extra) {
+        const head = el("div", "tpl-section-head");
+        head.appendChild(el("h2", "drawer-heading", title));
+        if (extra) head.appendChild(extra);
+        return head;
+      }
+
+      function buildRecentSection() {
+        const ids = getRecentIds().slice(0, 6);
+        if (!ids.length) return null;
+        const sec = el("section", "tpl-section tpl-recent");
+        const clear = el("button", "tpl-clear-btn", "Clear");
+        clear.type = "button";
+        clear.addEventListener("click", function () {
+          saveRecentIds([]);
+          refreshRecent();
+        });
+        sec.appendChild(sectionHead("Recently used", clear));
+        const grid = makeMasonry();
+        ids.forEach(function (id) {
+          const t = ALL_TEMPLATES.find(function (x) { return x.id === id; });
+          if (t) grid.addCard(makeTplCard(t, "r-"), t);
+        });
+        sec.appendChild(grid);
+        return sec;
+      }
+
+      // Only the "Recently used" block is rebuilt when you pick a template, so the rest does not jump around.
+      function refreshRecent() {
+        if (!tplBox || isFiltering()) return;
+        const fresh = buildRecentSection();
+        if (recentSection) recentSection.remove();
+        recentSection = fresh;
+        if (fresh) tplBox.insertBefore(fresh, tplBox.firstChild);
+      }
+
+      function suggestedFor(recentIds) {
+        const recentSet = {};
+        recentIds.forEach(function (id) { recentSet[id] = true; });
+        const recentSizes = {};
+        recentIds.forEach(function (id) {
+          const t = ALL_TEMPLATES.find(function (x) { return x.id === id; });
+          if (t) recentSizes[t.size] = true;
+        });
+        const lastT = recentIds.length ? ALL_TEMPLATES.find(function (x) { return x.id === recentIds[0]; }) : null;
+        const here = PRESETS.find(function (p) {
+          return p.width === currentSize.width && p.height === currentSize.height;
+        });
+        const baseSize = lastT ? lastT.size : here ? here.id : DEFAULT_PRESET_ID;
+
+        return ALL_TEMPLATES
+          .map(function (t, i) {
+            let score = 0;
+            if (t.size === baseSize) score += 3;
+            if (recentSizes[t.size]) score += 1;
+            if (t.hot) score += 1;
+            return { t: t, score: score, i: i };
+          })
+          .filter(function (x) { return !recentSet[x.t.id]; })
+          .sort(function (a, b) { return b.score - a.score || a.i - b.i; })
+          .slice(0, 6)
+          .map(function (x) { return x.t; });
+      }
+
+      function isFiltering() {
+        return activeTplChip !== "all" || (tplSearch && tplSearch.value.trim() !== "");
+      }
+
+      function matchesFilter(t) {
+        const q = (tplSearch ? tplSearch.value : "").trim().toLowerCase();
+        const p = findPreset(t.size);
+        const chipOk = activeTplChip === "all" ||
+          (activeTplChip === "other" ? MAIN_SIZES.indexOf(t.size) === -1 : t.size === activeTplChip);
+        const qOk = !q || (t.name + " " + p.name + " " + t.size + " " + p.width + " " + p.height).toLowerCase().includes(q);
+        return chipOk && qOk;
+      }
+
+      // Adds templates a few at a time while you scroll, so the panel opens fast.
+      function fillLazily(grid, list, prefix) {
+        let shown = 0;
+        const sentinel = el("div", "tpl-sentinel");
+        function addMore() {
+          list.slice(shown, shown + CHUNK).forEach(function (t) { grid.addCard(makeTplCard(t, prefix), t); });
+          shown += CHUNK;
+          if (shown >= list.length) {
+            if (moreObserver) moreObserver.disconnect();
+            sentinel.remove();
+          }
+        }
+        grid.parentNode.appendChild(sentinel);
+        addMore();
+        if (shown < list.length) {
+          if ("IntersectionObserver" in window) {
+            moreObserver = new IntersectionObserver(function (entries) {
+              if (entries[0].isIntersecting) addMore();
+            }, { root: drawerEl, rootMargin: "300px" });
+            moreObserver.observe(sentinel);
+          } else {
+            while (shown < list.length) addMore();
+          }
+        }
+      }
+
+      function renderTemplatePanel() {
+        if (!tplBox) return;
+        if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
+        tplBox.innerHTML = "";
+        recentSection = null;
+
+        if (isFiltering()) {
+          const results = ALL_TEMPLATES.filter(matchesFilter);
+          const sec = el("section", "tpl-section");
+          sec.appendChild(sectionHead(results.length ? "Results (" + results.length + ")" : "No templates found"));
+          if (!results.length) {
+            sec.appendChild(el("p", "placeholder-note", "Try \"poster\", \"slide\" or \"school\"."));
+          } else {
+            const grid = makeMasonry();
+            sec.appendChild(grid);
+            tplBox.appendChild(sec);
+            fillLazily(grid, results, "x-");
+            return;
+          }
+          tplBox.appendChild(sec);
+          return;
+        }
+
+        // 1. Recently used (templates you opened from the homepage or picked here)
+        recentSection = buildRecentSection();
+        if (recentSection) tplBox.appendChild(recentSection);
+
+        // 2. Suggested templates
+        const recentIds = getRecentIds().slice(0, 6);
+        const suggested = suggestedFor(recentIds);
+        const sugSec = el("section", "tpl-section");
+        sugSec.appendChild(sectionHead("Suggested templates"));
+        const sugGrid = makeMasonry();
+        suggested.forEach(function (t) { sugGrid.addCard(makeTplCard(t, "s-"), t); });
+        sugSec.appendChild(sugGrid);
+        tplBox.appendChild(sugSec);
+
+        // 3. More templates (everything else, scroll to load)
+        const used = {};
+        recentIds.concat(suggested.map(function (t) { return t.id; })).forEach(function (id) { used[id] = true; });
+        const rest = ALL_TEMPLATES.filter(function (t) { return !used[t.id]; });
+        const moreSec = el("section", "tpl-section");
+        moreSec.appendChild(sectionHead("More templates"));
+        const moreGrid = makeMasonry();
+        moreSec.appendChild(moreGrid);
+        tplBox.appendChild(moreSec);
+        fillLazily(moreGrid, rest, "m-");
+      }
+
+      renderTemplatePanel();
+
+      document.querySelectorAll("[data-tpl-chip]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          activeTplChip = chip.dataset.tplChip;
+          document.querySelectorAll("[data-tpl-chip]").forEach(function (c) {
+            c.classList.toggle("is-active", c === chip);
+          });
+          if (drawerEl) drawerEl.scrollTop = 0;
+          renderTemplatePanel();
+        });
+      });
+      tplSearch?.addEventListener("input", function () {
+        if (drawerEl) drawerEl.scrollTop = 0;
+        renderTemplatePanel();
+      });
+      window.addEventListener("rear-template-used", refreshRecent);
+
+      // Projects drawer list
+      const drawerProjectList = document.getElementById("drawer-project-list");
+      if (drawerProjectList) {
+        PRESETS.forEach(function (p) {
+          const item = el("button", "drawer-mini-card");
+          item.type = "button";
+          item.textContent = p.name + " (" + p.width + "×" + p.height + ")";
+          item.addEventListener("click", function () {
+            applySize(p.width, p.height, p.name, p.id);
+          });
+          drawerProjectList.appendChild(item);
+        });
+      }
+
+      // Text buttons
+      document.getElementById("btn-add-text-box")?.addEventListener("click", function () {
+        addText("body");
+      });
+      document.getElementById("btn-add-pagenum")?.addEventListener("click", function () {
+        const W = currentSize.width, H = currentSize.height;
+        const node = svgEl("text", {
+          x: Math.round(W - W * 0.08),
+          y: Math.round(H - H * 0.06),
+          class: "canvas-item",
+          "font-size": Math.round(Math.min(W, H) * 0.035),
+          "font-weight": 700,
+          fill: "#0b2a5b",
+          "text-anchor": "end"
+        });
+        node.textContent = "1";
+        canvas.insertBefore(node, selectionBox);
+        select(node);
+      });
+
+      // Uploads (images & files)
+      const uploadInput = document.getElementById("upload-image-input");
+      const mediaGrid = document.getElementById("uploaded-media-grid");
+
+      function placeUploadedImage(src) {
+        const W = currentSize.width, H = currentSize.height;
+        const imgW = Math.round(W * 0.35), imgH = Math.round(H * 0.35);
+        const node = svgEl("image", {
+          href: src,
+          x: Math.round((W - imgW) / 2),
+          y: Math.round((H - imgH) / 2),
+          width: imgW,
+          height: imgH,
+          class: "canvas-item"
+        });
+        canvas.insertBefore(node, selectionBox);
+        select(node);
+      }
+
+      function placeFileLabelOnCanvas(fileName) {
+        const W = currentSize.width, H = currentSize.height;
+        const node = svgEl("text", {
+          x: Math.round(W / 2),
+          y: Math.round(H / 2),
+          class: "canvas-item",
+          "font-size": Math.round(Math.min(W, H) * 0.045),
+          "font-weight": 700,
+          fill: "#0b2a5b",
+          "text-anchor": "middle"
+        });
+        node.textContent = "File: " + fileName;
+        canvas.insertBefore(node, selectionBox);
+        select(node);
+      }
+
+      if (uploadInput && mediaGrid) {
+        uploadInput.addEventListener("change", function () {
+          const files = Array.from(uploadInput.files || []);
+          if (!files.length) return;
+          if (mediaGrid.querySelector(".placeholder-note")) {
+            mediaGrid.innerHTML = "";
+          }
+          files.forEach(function (file) {
+            if (file.type && file.type.startsWith("image/")) {
+              const reader = new FileReader();
+              reader.onload = function (ev) {
+                const url = ev.target && ev.target.result;
+                if (!url) return;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "uploaded-thumb-btn";
+                btn.dataset.kind = "images";
+                const thumb = document.createElement("img");
+                thumb.src = url;
+                thumb.alt = file.name;
+                btn.appendChild(thumb);
+                btn.addEventListener("click", function () {
+                  placeUploadedImage(url);
+                });
+                mediaGrid.prepend(btn);
+                placeUploadedImage(url);
+              };
+              reader.readAsDataURL(file);
+            } else {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "uploaded-thumb-btn";
+              btn.dataset.kind = "files";
+              const badge = document.createElement("span");
+              badge.className = "file-badge-card";
+              badge.textContent = file.name;
+              btn.appendChild(badge);
+              btn.addEventListener("click", function () {
+                placeFileLabelOnCanvas(file.name);
+              });
+              mediaGrid.prepend(btn);
+              placeFileLabelOnCanvas(file.name);
+            }
+          });
+        });
+      }
+
+      document.querySelectorAll("[data-upload-tab]").forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          const kind = tab.dataset.uploadTab;
+          document.querySelectorAll("[data-upload-tab]").forEach(function (t) {
+            t.classList.toggle("is-active", t === tab);
+          });
+          mediaGrid?.querySelectorAll(".uploaded-thumb-btn").forEach(function (item) {
+            item.hidden = kind !== "all" && item.dataset.kind !== kind;
+          });
+        });
+      });
+
+      // Tools dock actions
+      document.querySelectorAll("[data-quick-action]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll("[data-quick-action]").forEach(function (b) {
+            b.classList.toggle("is-active", b === btn);
+          });
+          const act = btn.dataset.quickAction;
+          if (act === "add-heading") addText("heading");
+          if (act === "add-rect") addShape("rectangle");
+          if (act === "add-circle") addShape("circle");
+          if (act === "add-star") addShape("star");
+          if (act === "clear-items") clearCanvasItems();
+        });
+      });
+      document.getElementById("close-tools-view")?.addEventListener("click", function () {
+        showDrawerView("elements");
+      });
+
+      // Pages (+ button)
+      const addPageBtn = document.getElementById("add-page-btn");
+      const pageStrip = document.querySelector(".page-strip");
+      const pageCountReadout = document.getElementById("page-count-readout");
+      let pageTotal = 1;
+      if (addPageBtn && pageStrip) {
+        addPageBtn.addEventListener("click", function () {
+          pageTotal += 1;
+          const thumb = document.createElement("button");
+          thumb.type = "button";
+          thumb.className = "page-thumb";
+          thumb.setAttribute("aria-label", "Page " + pageTotal);
+          thumb.innerHTML = '<span class="page-thumb-num">' + pageTotal + '</span>';
+          thumb.addEventListener("click", function () {
+            pageStrip.querySelectorAll(".page-thumb").forEach(function (t) {
+              t.classList.remove("is-active");
+            });
+            thumb.classList.add("is-active");
+          });
+          pageStrip.insertBefore(thumb, addPageBtn);
+          if (pageCountReadout) pageCountReadout.textContent = pageTotal + "/" + pageTotal;
+        });
+      }
+
+      // Notes & Timer
+      const notesBtn = document.getElementById("toggle-notes-btn");
+      const notesBar = document.getElementById("studio-notes-bar");
+      if (notesBtn && notesBar) {
+        notesBtn.addEventListener("click", function () {
+          notesBar.hidden = !notesBar.hidden;
+        });
+      }
+
+      const timerBtn = document.getElementById("toggle-timer-btn");
+      const timerReadout = document.getElementById("studio-timer-readout");
+      let timerSeconds = 0, timerRunning = false;
+      setInterval(function () {
+        if (!timerRunning || !timerReadout) return;
+        timerSeconds += 1;
+        const mins = String(Math.floor(timerSeconds / 60)).padStart(2, "0");
+        const secs = String(timerSeconds % 60).padStart(2, "0");
+        timerReadout.textContent = mins + ":" + secs;
+      }, 1000);
+      if (timerBtn) {
+        timerBtn.addEventListener("click", function () {
+          timerRunning = !timerRunning;
+        });
+      }
+
+      // Zoom In (-), Slider, Zoom Out (+)
+      const zoomSlider = document.getElementById("zoom-slider");
+      const zoomReadout = document.getElementById("zoom-readout");
+      const zoomWrap = document.getElementById("canvas-zoom-wrap");
+      const zoomInBtn = document.getElementById("zoom-in-btn");
+      const zoomOutBtn = document.getElementById("zoom-out-btn");
+
+      function setZoom(pct) {
+        const clamped = Math.max(25, Math.min(150, pct));
+        if (zoomSlider) zoomSlider.value = clamped;
+        if (zoomWrap) zoomWrap.style.transform = "scale(" + (clamped / 100) + ")";
+        if (zoomReadout) zoomReadout.textContent = clamped + "%";
+      }
+
+      zoomSlider?.addEventListener("input", function () { setZoom(Number(zoomSlider.value)); });
+      zoomInBtn?.addEventListener("click", function () { setZoom((zoomSlider ? Number(zoomSlider.value) : 100) + 10); });
+      zoomOutBtn?.addEventListener("click", function () { setZoom((zoomSlider ? Number(zoomSlider.value) : 100) - 10); });
     }
   }
 

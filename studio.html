@@ -7,177 +7,335 @@
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
 </head>
-<body>
+<body class="studio-page">
 
-  <header class="topbar">
-    <a class="brand" href="index.html">REAR Studio</a>
-    <a class="top-link" href="templates.html">Templates</a>
-    <button type="button" id="btn-export" class="btn-export">Export</button>
+  <!-- TOP BAR -->
+  <header class="studio-topbar">
+    <div class="topbar-left">
+      <a href="index.html" class="top-icon-btn" title="Home" aria-label="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
+      </a>
+      <button type="button" class="top-text-btn" id="menu-file-btn">File</button>
+      <button type="button" class="top-text-btn" id="menu-resize-btn">Resize</button>
+      <button type="button" class="top-text-btn is-active" id="menu-editing-btn">Editing</button>
+      <span class="top-cloud-icon" title="Saved locally">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 8.6 3.5 3.5 0 0 0 7 18z"/></svg>
+      </span>
+    </div>
+
+    <div class="topbar-center">
+      <input type="text" id="design-title-input" class="design-title-input" value="Untitled design – Presentation" aria-label="Design title">
+    </div>
+
+    <div class="topbar-right">
+      <button type="button" id="btn-present" class="top-ghost-btn">Present</button>
+      <button type="button" id="btn-export" class="top-share-btn">Share</button>
+    </div>
   </header>
 
-  <div class="workspace">
+  <!-- WORKSPACE -->
+  <div class="editor-shell">
 
-    <!-- ========== LEFT PANEL: tool tabs ========== -->
-    <aside class="controls">
+    <!-- LEFT ICON RAIL -->
+    <aside class="editor-rail" aria-label="Editor panels">
+      <button type="button" class="rail-btn" data-rail="templates">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
+        <span>Templates</span>
+      </button>
 
-      <div class="tool-tabs" role="tablist">
-        <button type="button" class="tool-tab active" data-tool="size">Size</button>
-        <button type="button" class="tool-tab" data-tool="background">Background</button>
-        <button type="button" class="tool-tab" data-tool="elements">Elements</button>
-        <button type="button" class="tool-tab" data-tool="text">Text</button>
-      </div>
+      <button type="button" class="rail-btn is-active" data-rail="elements">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.5"/><path d="M14 5h6v6h-6z"/><path d="M8 14l4 6H4z"/><circle cx="17" cy="17" r="3"/></svg>
+        <span>Elements</span>
+      </button>
 
-      <!-- SIZE (US1, US2, US3) -->
-      <div class="tool-panel" data-panel="size">
-        <section class="control-group">
-          <h2>Canvas size</h2>
-          <div id="preset-buttons" class="preset-buttons"></div>
-        </section>
+      <button type="button" class="rail-btn" data-rail="text">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M8 19h8"/></svg>
+        <span>Text</span>
+      </button>
 
-        <section class="control-group">
-          <h2>Custom size</h2>
-          <form id="custom-size-form" novalidate>
-            <div class="size-inputs">
-              <label>Width (px)
-                <input type="number" id="custom-width" inputmode="numeric">
-              </label>
-              <label>Height (px)
-                <input type="number" id="custom-height" inputmode="numeric">
-              </label>
-            </div>
-            <button type="submit" class="btn-apply">Apply size</button>
-            <p id="custom-error" class="form-error" role="alert" hidden></p>
-          </form>
-        </section>
+      <button type="button" class="rail-btn" data-rail="uploads">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span>Uploads</span>
+      </button>
 
-        <section class="control-group">
-          <h2>Orientation</h2>
-          <div id="orientation-buttons" class="orientation-buttons">
-            <button type="button" data-orientation="portrait" aria-pressed="false">Portrait</button>
-            <button type="button" data-orientation="landscape" aria-pressed="false">Landscape</button>
-          </div>
-          <p id="orientation-note" class="placeholder-note" hidden>A square looks the same both ways. Pick another size to change orientation.</p>
-        </section>
-      </div>
+      <button type="button" class="rail-btn" data-rail="tools">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>
+        <span>Tools</span>
+      </button>
 
-      <!-- BACKGROUND (US4, US5, US6) -->
-      <div class="tool-panel" data-panel="background" hidden>
-        <section class="control-group">
-          <h2>Background</h2>
-          <div id="bg-mode" class="bg-mode">
-            <button type="button" data-mode="solid" class="active" aria-pressed="true">Solid</button>
-            <button type="button" data-mode="gradient" aria-pressed="false">Gradient</button>
-          </div>
-          <div class="color-row">
-            <label class="field-label">Color
-              <input type="color" id="bg-color" value="#ffffff">
-            </label>
-            <label class="field-label" id="bg-color2-label" hidden>Color 2
-              <input type="color" id="bg-color2" value="#2f7bff">
-            </label>
-          </div>
-          <label class="field-label" id="bg-direction-label" hidden>Direction
-            <select id="bg-direction">
-              <option value="diagonal">Diagonal</option>
-              <option value="vertical">Top to bottom</option>
-              <option value="horizontal">Left to right</option>
-            </select>
-          </label>
-        </section>
-
-        <section class="control-group">
-          <h2>Pattern</h2>
-          <div id="pattern-buttons" class="pattern-buttons">
-            <button type="button" data-pattern="none" class="active" aria-pressed="true">None</button>
-            <button type="button" data-pattern="dots" aria-pressed="false">Dots</button>
-            <button type="button" data-pattern="grid" aria-pressed="false">Grid</button>
-            <button type="button" data-pattern="stripes" aria-pressed="false">Stripes</button>
-          </div>
-          <label class="field-label">Pattern color
-            <input type="color" id="pattern-color" value="#0b2a5b">
-          </label>
-          <label class="field-label" style="margin-top:12px;">Opacity
-            <span class="range-row">
-              <input type="range" id="pattern-opacity" min="0" max="100" value="30">
-              <output id="pattern-opacity-value">30%</output>
-            </span>
-          </label>
-        </section>
-      </div>
-
-      <!-- ELEMENTS (US7, US8, US9): script.js draws one button per shape -->
-      <div class="tool-panel" data-panel="elements" hidden>
-        <section class="control-group">
-          <h2>Shapes</h2>
-          <div id="grid-shapes" class="shape-grid"></div>
-        </section>
-        <section class="control-group">
-          <h2>Icons</h2>
-          <div id="grid-icons" class="shape-grid"></div>
-          <p class="placeholder-note">Click a shape to add it. Select it on the canvas to recolor, resize, copy or change its layer.</p>
-        </section>
-      </div>
-
-      <!-- TEXT -->
-      <div class="tool-panel" data-panel="text" hidden>
-        <section class="control-group">
-          <h2>Add text</h2>
-          <div class="text-add">
-            <button type="button" class="add-text add-heading" data-kind="heading">Add a heading</button>
-            <button type="button" class="add-text add-subheading" data-kind="subheading">Add a subheading</button>
-            <button type="button" class="add-text add-body" data-kind="body">Add a little bit of body text</button>
-          </div>
-          <p class="placeholder-note">Click text on the canvas to select it. Drag to move it, then use the toolbar above the canvas to edit and style it.</p>
-        </section>
-      </div>
-
+      <button type="button" class="rail-btn" data-rail="projects">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>Projects</span>
+      </button>
     </aside>
 
-    <!-- ========== STAGE ========== -->
-    <main class="stage">
+    <!-- SIDE DRAWER -->
+    <section id="editor-drawer" class="editor-drawer" aria-label="Panel options">
+      <button type="button" id="drawer-collapse-btn" class="drawer-collapse-btn" title="Hide panel" aria-label="Hide panel">‹</button>
 
-      <!-- Floating toolbar: shows when something on the canvas is selected -->
-      <div id="text-toolbar" class="text-toolbar" hidden>
-        <input type="text" id="tb-text" class="text-only tb-wide" aria-label="Text content" placeholder="Type your text">
-        <select id="tb-font" class="text-only" aria-label="Font">
-          <option value="system-ui, Arial, sans-serif">Default</option>
-          <option value="Arial, Helvetica, sans-serif">Arial</option>
-          <option value="Georgia, serif">Georgia</option>
-          <option value="'Trebuchet MS', sans-serif">Trebuchet</option>
-          <option value="Verdana, sans-serif">Verdana</option>
-          <option value="'Courier New', monospace">Courier</option>
-        </select>
-        <input type="number" id="tb-size" class="text-only tb-num" min="8" max="1000" aria-label="Font size">
-        <input type="color" id="tb-color" class="tb-color" aria-label="Color">
-        <label class="shape-only tb-scale">Size
-          <input type="range" id="tb-scale" min="20" max="400" value="100" aria-label="Resize">
-        </label>
-        <button type="button" id="tb-front" class="tb-btn" aria-label="Bring to front">Front</button>
-        <button type="button" id="tb-back" class="tb-btn" aria-label="Send to back">Back</button>
-        <button type="button" id="tb-bold" class="text-only tb-btn" aria-label="Bold"><b>B</b></button>
-        <button type="button" id="tb-italic" class="text-only tb-btn" aria-label="Italic"><i>I</i></button>
-        <span id="tb-align" class="text-only tb-group">
-          <button type="button" class="tb-btn" data-align="start" aria-label="Align left">L</button>
-          <button type="button" class="tb-btn" data-align="middle" aria-label="Align center">C</button>
-          <button type="button" class="tb-btn" data-align="end" aria-label="Align right">R</button>
-        </span>
-        <button type="button" id="tb-duplicate" class="tb-btn" aria-label="Duplicate">Copy</button>
-        <button type="button" id="tb-delete" class="tb-btn tb-danger" aria-label="Delete">Delete</button>
+      <!-- 1. TEMPLATES PANEL (100 templates: Recently used, Suggested, More) -->
+      <div class="drawer-view" data-drawer-view="templates">
+        <div class="drawer-search-box">
+          <input type="search" id="drawer-tpl-search" placeholder="Search 100 templates" autocomplete="off">
+        </div>
+        <div class="chip-row chip-scroll">
+          <button type="button" class="filter-chip is-active" data-tpl-chip="all">All</button>
+          <button type="button" class="filter-chip" data-tpl-chip="poster">Poster</button>
+          <button type="button" class="filter-chip" data-tpl-chip="slide">Slide</button>
+          <button type="button" class="filter-chip" data-tpl-chip="square">Square</button>
+          <button type="button" class="filter-chip" data-tpl-chip="story">Story</button>
+          <button type="button" class="filter-chip" data-tpl-chip="certificate">Certificate</button>
+          <button type="button" class="filter-chip" data-tpl-chip="other">Other</button>
+        </div>
+        <div id="drawer-tpl-sections" class="tpl-sections"></div>
       </div>
 
-      <p id="size-label" class="size-label"></p>
+      <!-- 2. ELEMENTS PANEL -->
+      <div class="drawer-view is-active" data-drawer-view="elements">
+        <div class="drawer-search-box">
+          <input type="search" id="drawer-el-search" placeholder="Search elements">
+        </div>
 
-      <svg id="canvas" viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Design canvas">
-        <rect id="canvas-bg" x="0" y="0" width="1080" height="1080" fill="#ffffff"/>
-      </svg>
+        <h2 class="drawer-heading">Browse categories</h2>
+        <div id="element-category-grid" class="element-cat-grid"></div>
 
+        <h2 class="drawer-heading">Shapes & Elements</h2>
+        <div id="grid-shapes" class="shape-grid"></div>
+        <div id="grid-icons" class="shape-grid"></div>
+
+        <div class="tool-tabs" role="tablist">
+          <button type="button" class="tool-tab active" data-tool="size">Size</button>
+          <button type="button" class="tool-tab" data-tool="bg">Background</button>
+          <button type="button" class="tool-tab" data-tool="shapes">More</button>
+        </div>
+
+        <div data-panel="size">
+          <div class="control-group">
+            <h2>Presets</h2>
+            <div id="preset-buttons" class="preset-buttons"></div>
+          </div>
+          <div class="control-group">
+            <h2>Custom size</h2>
+            <form id="custom-size-form" novalidate>
+              <div class="size-inputs">
+                <label>Width (px)
+                  <input type="number" id="custom-width" min="100" max="5000" step="1" value="1080">
+                </label>
+                <label>Height (px)
+                  <input type="number" id="custom-height" min="100" max="5000" step="1" value="1080">
+                </label>
+              </div>
+              <button type="submit" class="btn-apply">Apply size</button>
+              <p id="custom-error" class="form-error" role="alert" hidden></p>
+            </form>
+          </div>
+          <div class="control-group">
+            <h2>Orientation</h2>
+            <div id="orientation-buttons" class="orientation-buttons">
+              <button type="button" data-orientation="portrait">Portrait</button>
+              <button type="button" data-orientation="landscape">Landscape</button>
+            </div>
+            <p id="orientation-note" class="placeholder-note" hidden>Square canvas — width and height are equal.</p>
+          </div>
+        </div>
+
+        <div data-panel="bg" hidden>
+          <div class="control-group">
+            <h2>Background</h2>
+            <div id="bg-mode" class="bg-mode">
+              <button type="button" data-mode="solid" class="active">Solid</button>
+              <button type="button" data-mode="gradient">Gradient</button>
+            </div>
+            <div class="color-row">
+              <label class="field-label">Color
+                <input type="color" id="bg-color" value="#ffffff">
+              </label>
+              <label class="field-label" id="bg-color2-label" hidden>Second color
+                <input type="color" id="bg-color2" value="#2f7bff">
+              </label>
+            </div>
+            <label class="field-label" id="bg-direction-label" hidden>Direction
+              <select id="bg-direction">
+                <option value="diagonal">Diagonal</option>
+                <option value="vertical">Vertical</option>
+                <option value="horizontal">Horizontal</option>
+              </select>
+            </label>
+          </div>
+          <div class="control-group">
+            <h2>Pattern</h2>
+            <div id="pattern-buttons" class="pattern-buttons">
+              <button type="button" data-pattern="none" class="active">None</button>
+              <button type="button" data-pattern="dots">Dots</button>
+              <button type="button" data-pattern="grid">Grid</button>
+              <button type="button" data-pattern="stripes">Stripes</button>
+            </div>
+            <div class="color-row">
+              <label class="field-label">Pattern color
+                <input type="color" id="pattern-color" value="#0b2a5b">
+              </label>
+              <label class="field-label">Opacity
+                <span class="range-row">
+                  <input type="range" id="pattern-opacity" min="5" max="100" value="30">
+                  <output id="pattern-opacity-value">30%</output>
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div data-panel="shapes" hidden>
+          <p class="placeholder-note">Click any shape or icon above to place it on your canvas.</p>
+        </div>
+      </div>
+
+      <!-- 3. TEXT PANEL -->
+      <div class="drawer-view" data-drawer-view="text">
+        <div class="drawer-search-box">
+          <input type="search" id="drawer-text-search" placeholder="Search fonts and combinations">
+        </div>
+
+        <button type="button" id="btn-add-text-box" class="drawer-primary-btn">Add a text box</button>
+
+        <h2 class="drawer-heading">Default text styles</h2>
+        <div class="text-add">
+          <button type="button" class="add-text add-heading" data-kind="heading">Add a heading</button>
+          <button type="button" class="add-text add-subheading" data-kind="subheading">Add a subheading</button>
+          <button type="button" class="add-text add-body" data-kind="body">Add a little bit of body text</button>
+        </div>
+
+        <h2 class="drawer-heading">Dynamic text</h2>
+        <button type="button" id="btn-add-pagenum" class="drawer-mini-card full-width">Add page number</button>
+      </div>
+
+      <!-- 4. UPLOADS PANEL -->
+      <div class="drawer-view" data-drawer-view="uploads">
+        <div class="drawer-search-box">
+          <input type="search" id="drawer-upload-search" placeholder="Search keywords, tags, color">
+        </div>
+
+        <label class="drawer-primary-btn upload-file-label">
+          Upload files
+          <input type="file" id="upload-image-input" accept="image/*,.pdf,.doc,.docx,.txt,.csv,.svg" multiple hidden>
+        </label>
+
+        <div class="subtab-row">
+          <button type="button" class="subtab-btn is-active" data-upload-tab="all">All</button>
+          <button type="button" class="subtab-btn" data-upload-tab="images">Images</button>
+          <button type="button" class="subtab-btn" data-upload-tab="files">Files</button>
+        </div>
+
+        <h2 class="drawer-heading">Uploaded items</h2>
+        <div id="uploaded-media-grid" class="uploaded-media-grid">
+          <p class="placeholder-note">No uploaded files or images yet.</p>
+        </div>
+      </div>
+
+      <!-- 5. TOOLS PANEL -->
+      <div class="drawer-view" data-drawer-view="tools">
+        <div class="tools-palette">
+          <div class="tools-palette-top">
+            <span>Canvas tools</span>
+            <button type="button" id="close-tools-view" class="mini-x-btn" aria-label="Close tools">×</button>
+          </div>
+          <button type="button" class="tool-dock-btn is-active" data-quick-action="select">Select / Move</button>
+          <button type="button" class="tool-dock-btn" data-quick-action="add-heading">Add Heading</button>
+          <button type="button" class="tool-dock-btn" data-quick-action="add-rect">Add Rectangle</button>
+          <button type="button" class="tool-dock-btn" data-quick-action="add-circle">Add Circle</button>
+          <button type="button" class="tool-dock-btn" data-quick-action="add-star">Add Star</button>
+          <button type="button" class="tool-dock-btn" data-quick-action="clear-items">Clear Canvas</button>
+        </div>
+      </div>
+
+      <!-- 6. PROJECTS PANEL -->
+      <div class="drawer-view" data-drawer-view="projects">
+        <div class="drawer-search-box">
+          <input type="search" id="drawer-project-search" placeholder="Search your content">
+        </div>
+        <div class="subtab-row">
+          <button type="button" class="subtab-btn is-active" data-proj-tab="all">All</button>
+          <button type="button" class="subtab-btn" data-proj-tab="designs">Designs</button>
+          <button type="button" class="subtab-btn" data-proj-tab="sizes">Sizes</button>
+        </div>
+        <h2 class="drawer-heading">Designs & Sizes</h2>
+        <div id="drawer-project-list" class="drawer-project-grid"></div>
+      </div>
+    </section>
+
+    <!-- CENTER STAGE & BOTTOM BAR -->
+    <main class="stage-area">
+      <div id="text-toolbar" class="text-toolbar" hidden>
+        <input type="text" id="tb-text" class="text-only tb-wide" aria-label="Text content">
+        <select id="tb-font" class="text-only" aria-label="Font family">
+          <option value="system-ui, -apple-system, sans-serif">Sans</option>
+          <option value="Georgia, serif">Serif</option>
+          <option value="Courier New, monospace">Mono</option>
+        </select>
+        <input type="number" id="tb-size" class="text-only tb-num" min="8" max="1000" aria-label="Font size">
+        <div class="tb-group text-only">
+          <button type="button" id="tb-bold" class="tb-btn" title="Bold"><b>B</b></button>
+          <button type="button" id="tb-italic" class="tb-btn" title="Italic"><i>I</i></button>
+        </div>
+        <div id="tb-align" class="tb-group text-only" role="group" aria-label="Align">
+          <button type="button" class="tb-btn" data-align="start" title="Left">⇤</button>
+          <button type="button" class="tb-btn" data-align="middle" title="Center">↔</button>
+          <button type="button" class="tb-btn" data-align="end" title="Right">⇥</button>
+        </div>
+        <label class="tb-scale shape-only">Size
+          <input type="range" id="tb-scale" min="25" max="300" value="100">
+        </label>
+        <input type="color" id="tb-color" class="tb-color" title="Color" aria-label="Color">
+        <div class="tb-group">
+          <button type="button" id="tb-front" class="tb-btn" title="Bring forward">Front</button>
+          <button type="button" id="tb-back" class="tb-btn" title="Send backward">Back</button>
+        </div>
+        <button type="button" id="tb-duplicate" class="tb-btn" title="Duplicate">Copy</button>
+        <button type="button" id="tb-delete" class="tb-btn tb-danger" title="Delete">Delete</button>
+      </div>
+
+      <div class="stage-scroll">
+        <p id="size-label" class="size-label"></p>
+
+        <div id="canvas-zoom-wrap" class="canvas-zoom-wrap">
+          <svg id="canvas" viewBox="0 0 1080 1080" role="img" aria-label="Design canvas">
+            <rect id="canvas-bg" x="0" y="0" width="1080" height="1080" fill="#ffffff"></rect>
+          </svg>
+        </div>
+
+        <div class="page-strip">
+          <button type="button" id="page-thumb-1" class="page-thumb is-active" aria-label="Page 1">
+            <span class="page-thumb-num">1</span>
+          </button>
+          <button type="button" id="add-page-btn" class="page-add-btn" title="Add page" aria-label="Add page">+</button>
+        </div>
+      </div>
+
+      <div id="studio-notes-bar" class="studio-notes-bar" hidden>
+        <label for="studio-notes-input">Notes</label>
+        <input type="text" id="studio-notes-input" placeholder="Write quick notes for this design...">
+      </div>
+
+      <footer class="stage-bottom-bar">
+        <div class="bottom-left">
+          <button type="button" id="toggle-notes-btn" class="bottom-btn">Notes</button>
+          <button type="button" id="toggle-timer-btn" class="bottom-btn">Timer <span id="studio-timer-readout">00:00</span></button>
+        </div>
+
+        <div class="bottom-right">
+          <button type="button" id="zoom-out-btn" class="bottom-btn" aria-label="Zoom out">−</button>
+          <input type="range" id="zoom-slider" class="zoom-slider" min="25" max="150" value="100" aria-label="Zoom level">
+          <button type="button" id="zoom-in-btn" class="bottom-btn" aria-label="Zoom in">+</button>
+          <span id="zoom-readout" class="zoom-readout">100%</span>
+          <span class="bottom-pages-label">Pages <span id="page-count-readout">1/1</span></span>
+        </div>
+      </footer>
     </main>
   </div>
 
-  <!-- ========== EXPORT PREVIEW DIALOG (US11) ========== -->
+  <!-- EXPORT / SHARE MODAL -->
   <div id="export-modal" class="modal-backdrop" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="export-title">
-      <h2 id="export-title">Export design</h2>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+      <h2 id="export-modal-title">Export design</h2>
       <p id="export-warning" class="form-error" role="alert" hidden></p>
       <div id="export-preview-wrap" class="export-preview-wrap" hidden>
         <img id="export-preview-img" alt="Preview of your design">
