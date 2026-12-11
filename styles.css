@@ -3808,3 +3808,115 @@ body.is-presenting { overflow: hidden; }
   .present-bar { bottom: 10px; }
   .present-strip { order: 3; flex-basis: 100%; max-width: 100%; }
 }
+
+/* =========================================================
+   REAR STUDIO: adaptive canvas context menu + profile details
+   ========================================================= */
+.rear-context-menu {
+  position: fixed;
+  z-index: 10050;
+  width: 236px;
+  max-width: calc(100vw - 16px);
+  padding: 7px;
+  border: 1px solid var(--line, #d3def2);
+  border-radius: 13px;
+  background: var(--surface, #fff);
+  color: var(--ink, #0f1f3d);
+  box-shadow: 0 16px 42px rgba(11, 42, 91, .2), 0 3px 10px rgba(11, 42, 91, .08);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  font: 500 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+  user-select: none;
+}
+.rear-context-menu[hidden] { display: none !important; }
+.rear-context-menu button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.rear-context-menu button:hover:not(:disabled),
+.rear-context-menu button:focus-visible {
+  outline: none;
+  background: var(--sky, #e8f1ff);
+  color: var(--blue, #1d5fd6);
+}
+.rear-context-menu button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+.rear-context-menu kbd {
+  color: var(--muted, #4f5f7d);
+  font: 11px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.rear-context-menu .rear-context-sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--line, #d3def2);
+}
+.rear-context-menu .is-danger { color: #c62828; }
+.rear-context-sub-wrap { position: relative; }
+.rear-context-sub-trigger > span:last-child { font-size: 19px; line-height: 1; }
+.rear-context-submenu {
+  position: absolute;
+  left: calc(100% + 5px);
+  top: -5px;
+  display: none;
+  width: 176px;
+  padding: 6px;
+  border: 1px solid var(--line, #d3def2);
+  border-radius: 11px;
+  background: var(--surface, #fff);
+  box-shadow: 0 12px 32px rgba(11, 42, 91, .18);
+}
+.rear-context-sub-wrap:hover .rear-context-submenu,
+.rear-context-sub-wrap:focus-within .rear-context-submenu { display: block; }
+.rear-context-submenu button { min-height: 32px; padding: 6px 8px; }
+
+.account-profile {
+  display: grid;
+  gap: 2px;
+  padding: 9px 10px 11px;
+  margin: 0 0 5px;
+  border-bottom: 1px solid var(--line);
+}
+.account-profile-label {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+.account-profile-name {
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.account-profile-email {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .rear-context-menu { width: 220px; }
+  .rear-context-submenu {
+    left: auto;
+    right: calc(100% + 5px);
+  }
+}
+
+.rear-context-menu.opens-left .rear-context-submenu {
+  left: auto;
+  right: calc(100% + 5px);
+}

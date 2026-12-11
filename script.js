@@ -1748,6 +1748,387 @@
       setSelection(selection.filter(function (n) { return gone.indexOf(n) === -1; }));
     }
 
+    /* =========================================================
+       SYSTEM CLIPBOARD + ADAPTIVE CANVAS CONTEXT MENU
+       Keeps the existing SVG item model and selection machinery.
+       ========================================================= */
+    function clipboardTypingTarget(target) {
+      const el = target || document.activeElement;
+      return !!(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));
+    }
+
+    function canvasPointFromClient(clientX, clientY) {
+      const p = canvas.createSVGPoint();
+      p.x = clientX; p.y = clientY;
+      const m = canvas.getScreenCTM();
+      if (!m) return { x: currentSize.width / 2, y: currentSize.height / 2 };
+      const q = p.matrixTransform(m.inverse());
+      return { x: clamp(q.x, 0, currentSize.width), y: clamp(q.y, 0, currentSize.height) };
+    }
+
+    let lastCanvasPoint = null;
+    function insertPastedImage(url, width, height, point) {
+      const frame = selection.length === 1 && selection[0].matches("g[data-frame]") ? selection[0] : null;
+      if (frame) {
+        const frameImage = frame.querySelector('image[data-frame-img]');
+        if (frameImage) {
+          frameImage.setAttribute("href", url);
+          frame.setAttribute("data-filled", "1");
+          select(frame);
+          return frame;
+        }
+      }
+      const W = currentSize.width, H = currentSize.height, minSide = Math.min(W, H);
+      const ratio = width > 0 && height > 0 ? width / height : 1;
+      let w = minSide * 0.55, h = w / ratio;
+      if (h > H * 0.62) { h = H * 0.62; w = h * ratio; }
+      if (w > W * 0.9) { w = W * 0.9; h = w / ratio; }
+      const at = point || lastCanvasPoint || { x: W / 2, y: H / 2 };
+      const node = svgEl("image", {
+        href: url, x: Math.round(at.x - w / 2), y: Math.round(at.y - h / 2),
+        width: Math.round(w), height: Math.round(h), class: "canvas-item",
+        preserveAspectRatio: "xMidYMid meet"
+      });
+      canvas.insertBefore(node, selectionBox);
+      select(node);
+      return node;
+    }
+
+    function insertPastedText(value) {
+      const text = String(value || "").replace(/\r\n?/g, "\n").trim();
+      if (!text) return null;
+      const point = lastCanvasPoint || { x: currentSize.width / 2, y: currentSize.height / 2 };
+      const node = insertText({
+        text: text.replace(/\n+/g, " "),
+        scale: 0.05, weight: 400, color: "#0b2a5b",
+        anchor: "middle", x: point.x, y: point.y
+      });
+      select(node);
+      return node;
+    }
+
+    function readClipboardEvent(event, options) {
+      options = options || {};
+      const data = event && event.clipboardData;
+      if (data) {
+        const items = Array.from(data.items || []);
+        const svgItem = items.find(function (item) { return item.type === "image/svg+xml"; });
+        if (svgItem && clipboard.length) {
+          if (options.imageOnly && (selection.length || clipboard.length)) { rasterizeSelectionToCanvasImage(); return true; }
+          pasteClipboard(); return true;
+        }
+        const imageItem = items.find(function (item) { return item.type && item.type.indexOf("image/") === 0; });
+        if (imageItem) {
+          const file = imageItem.getAsFile();
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = function () {
+              const probe = new Image();
+              probe.onload = function () {
+                insertPastedImage(reader.result, probe.naturalWidth, probe.naturalHeight, options.point);
+              };
+              probe.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+            return true;
+          }
+        }
+        let text = data.getData("text/plain") || "";
+        if (!text && data.getData("text/html")) {
+          const doc = new DOMParser().parseFromString(data.getData("text/html"), "text/html");
+          text = doc.body ? doc.body.innerText || doc.body.textContent : "";
+        }
+        if (text.trim()) { insertPastedText(text); return true; }
+      }
+      if (!options.noInternal && clipboard.length) { pasteClipboard(); return true; }
+      return false;
+    }
+
+    function readSystemClipboard(options) {
+      options = options || {};
+      const point = options.point || lastCanvasPoint;
+      if (navigator.clipboard && navigator.clipboard.read) {
+        return navigator.clipboard.read().then(function (items) {
+          let imagePromise = null, textPromise = null, htmlPromise = null;
+          items.forEach(function (item) {
+            const svgType = item.types.indexOf("image/svg+xml") !== -1;
+            if (svgType && clipboard.length) {
+              imagePromise = options.imageOnly && (selection.length || clipboard.length)
+                ? rasterizeSelectionToCanvasImage().then(function () { return true; })
+                : Promise.resolve("internal");
+            }
+            const imageType = item.types.find(function (t) { return t.indexOf("image/") === 0 && t !== "image/svg+xml"; });
+            if (!imagePromise && imageType) {
+              imagePromise = item.getType(imageType).then(function (blob) {
+                const reader = new FileReader();
+                return new Promise(function (resolve) {
+                  reader.onload = function () {
+                    const probe = new Image();
+                    probe.onload = function () {
+                      insertPastedImage(reader.result, probe.naturalWidth, probe.naturalHeight, point);
+                      resolve(true);
+                    };
+                    probe.onerror = function () { resolve(false); };
+                    probe.src = reader.result;
+                  };
+                  reader.onerror = function () { resolve(false); };
+                  reader.readAsDataURL(blob);
+                });
+              });
+            }
+            if (!textPromise && item.types.indexOf("text/plain") !== -1) {
+              textPromise = item.getType("text/plain").then(function (blob) { return blob.text(); });
+            }
+            if (!htmlPromise && item.types.indexOf("text/html") !== -1) {
+              htmlPromise = item.getType("text/html").then(function (blob) { return blob.text(); });
+            }
+          });
+          if (imagePromise) return imagePromise.then(function (result) {
+            if (result === "internal") { pasteClipboard(); return true; }
+            return result;
+          });
+          if (!options.imageOnly && textPromise) return textPromise.then(function (text) {
+            if (text.trim()) { insertPastedText(text); return true; }
+            return false;
+          });
+          if (!options.imageOnly && htmlPromise) return htmlPromise.then(function (html) {
+            const parsed = new DOMParser().parseFromString(html, "text/html");
+            const text = parsed.body ? parsed.body.innerText || parsed.body.textContent : "";
+            if (text.trim()) { insertPastedText(text); return true; }
+            return false;
+          });
+          if (options.imageOnly && (selection.length || clipboard.length)) return rasterizeSelectionToCanvasImage();
+          return false;
+        }).catch(function () {
+          if (options.imageOnly && (selection.length || clipboard.length)) return rasterizeSelectionToCanvasImage();
+          return readSystemClipboardText(point);
+        });
+      }
+      if (options.imageOnly && selection.length) return rasterizeSelectionToCanvasImage();
+      return readSystemClipboardText(point);
+    }
+
+    function readSystemClipboardText(point) {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        return navigator.clipboard.readText().then(function (text) {
+          if (text.trim()) { insertPastedText(text); return true; }
+          if (clipboard.length) { pasteClipboard(); return true; }
+          return false;
+        }).catch(function () {
+          if (clipboard.length) { pasteClipboard(); return true; }
+          return false;
+        });
+      }
+      if (clipboard.length) { pasteClipboard(); return Promise.resolve(true); }
+      return Promise.resolve(false);
+    }
+
+    function svgSelectionBlob() {
+      if (!selection.length) return Promise.resolve(null);
+      const clone = canvas.cloneNode(true);
+      const selectedIndexes = allItems().map(function (node, index) {
+        return selection.indexOf(node) !== -1 ? index : -1;
+      }).filter(function (index) { return index !== -1; });
+      Array.from(clone.querySelectorAll(".canvas-item")).forEach(function (node, index) {
+        if (selectedIndexes.indexOf(index) === -1) node.remove();
+      });
+      clone.querySelectorAll("#selection-box, #selection-overlay").forEach(function (node) { node.remove(); });
+      clone.setAttribute("xmlns", SVG_NS);
+      clone.setAttribute("width", currentSize.width);
+      clone.setAttribute("height", currentSize.height);
+      return Promise.resolve(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" }));
+    }
+
+    function writeSelectionToSystemClipboard() {
+      if (!selection.length || !navigator.clipboard) return;
+      if (navigator.clipboard.write && window.ClipboardItem) {
+        svgSelectionBlob().then(function (blob) {
+          if (blob) return navigator.clipboard.write([new ClipboardItem({ "image/svg+xml": blob })]);
+        }).catch(function () {});
+      }
+    }
+
+    function pasteAsImage() {
+      if (navigator.clipboard && navigator.clipboard.read) {
+        return readSystemClipboard({ point: lastCanvasPoint, imageOnly: true });
+      }
+      if (selection.length && window.Image && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        return rasterizeSelectionToCanvasImage();
+      }
+      return Promise.resolve(false);
+    }
+
+    function rasterizeSelectionToCanvasImage() {
+      if (!selection.length && !clipboard.length) return Promise.resolve(false);
+      const chosen = selection.length ? selection.slice() : clipboard.map(function (node) { return node.cloneNode(true); });
+      const temporary = [];
+      if (!selection.length) {
+        chosen.forEach(function (node) {
+          node.classList.add("canvas-item");
+          canvas.appendChild(node);
+          temporary.push(node);
+        });
+      }
+      const clone = canvas.cloneNode(true);
+      const selectedIndexes = allItems().map(function (node, index) {
+        return chosen.indexOf(node) !== -1 ? index : -1;
+      }).filter(function (index) { return index !== -1; });
+      Array.from(clone.querySelectorAll(".canvas-item")).forEach(function (node, index) {
+        if (selectedIndexes.indexOf(index) === -1) node.remove();
+      });
+      clone.querySelectorAll("#selection-box").forEach(function (n) { n.remove(); });
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      chosen.forEach(function (node) {
+        corners(node).forEach(function (point) {
+          bx0 = Math.min(bx0, point.x); by0 = Math.min(by0, point.y);
+          bx1 = Math.max(bx1, point.x); by1 = Math.max(by1, point.y);
+        });
+      });
+      const pad = Math.max(2, Math.min(currentSize.width, currentSize.height) * 0.01);
+      bx0 = clamp(bx0 - pad, 0, currentSize.width); by0 = clamp(by0 - pad, 0, currentSize.height);
+      bx1 = clamp(bx1 + pad, 0, currentSize.width); by1 = clamp(by1 + pad, 0, currentSize.height);
+      const cropW = Math.max(1, bx1 - bx0), cropH = Math.max(1, by1 - by0);
+      clone.setAttribute("viewBox", [bx0, by0, cropW, cropH].join(" "));
+      clone.setAttribute("width", Math.ceil(cropW));
+      clone.setAttribute("height", Math.ceil(cropH));
+      const serialized = new XMLSerializer().serializeToString(clone);
+      temporary.forEach(function (node) { node.remove(); });
+      const source = URL.createObjectURL(new Blob([serialized], { type: "image/svg+xml;charset=utf-8" }));
+      return new Promise(function (resolve) {
+        const image = new Image();
+        image.onload = function () {
+          const out = document.createElement("canvas");
+          out.width = currentSize.width; out.height = currentSize.height;
+          const ctx = out.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          URL.revokeObjectURL(source);
+          out.toBlob(function (blob) {
+            if (!blob) { resolve(false); return; }
+            const reader = new FileReader();
+            reader.onload = function () {
+              insertPastedImage(reader.result, out.width, out.height, lastCanvasPoint);
+              resolve(true);
+            };
+            reader.onerror = function () { resolve(false); };
+            reader.readAsDataURL(blob);
+          }, "image/png");
+        };
+        image.onerror = function () { URL.revokeObjectURL(source); resolve(false); };
+        image.src = source;
+      });
+    }
+
+    const contextMenu = document.createElement("div");
+    contextMenu.className = "rear-context-menu";
+    contextMenu.setAttribute("role", "menu");
+    contextMenu.hidden = true;
+    contextMenu.innerHTML =
+      '<button type="button" role="menuitem" data-cmd="copy"><span>Copy</span><kbd>Ctrl C</kbd></button>' +
+      '<button type="button" role="menuitem" data-cmd="paste"><span>Paste</span><kbd>Ctrl V</kbd></button>' +
+      '<button type="button" role="menuitem" data-cmd="paste-image"><span>Paste as image</span></button>' +
+      '<div class="rear-context-sep"></div>' +
+      '<button type="button" role="menuitem" data-cmd="duplicate"><span>Duplicate</span><kbd>Ctrl D</kbd></button>' +
+      '<div class="rear-context-sep"></div>' +
+      '<div class="rear-context-sub-wrap"><button type="button" role="menuitem" class="rear-context-sub-trigger"><span>Layer order</span><span>›</span></button>' +
+        '<div class="rear-context-submenu">' +
+          '<button type="button" role="menuitem" data-cmd="front">Bring to Front</button>' +
+          '<button type="button" role="menuitem" data-cmd="forward">Bring Forward</button>' +
+          '<button type="button" role="menuitem" data-cmd="backward">Send Backward</button>' +
+          '<button type="button" role="menuitem" data-cmd="back">Send to Back</button>' +
+        '</div></div>' +
+      '<button type="button" role="menuitem" data-cmd="center"><span>Center on canvas</span></button>' +
+      '<button type="button" role="menuitem" data-cmd="lock"><span>Lock / Unlock</span></button>' +
+      '<div class="rear-context-sep"></div>' +
+      '<button type="button" role="menuitem" data-cmd="delete" class="is-danger"><span>Delete</span><kbd>Del</kbd></button>';
+    document.body.appendChild(contextMenu);
+
+    function closeContextMenu() { contextMenu.hidden = true; }
+    function openContextMenu(event) {
+      event.preventDefault();
+      const target = event.target && event.target.closest ? event.target.closest(".canvas-item") : null;
+      if (target && canvas.contains(target)) {
+        if (selection.indexOf(target) === -1) select(target);
+      } else {
+        select(null);
+      }
+      lastCanvasPoint = canvasPointFromClient(event.clientX, event.clientY);
+      contextMenu.querySelectorAll("[data-cmd]").forEach(function (button) {
+        const needsSelection = button.dataset.cmd !== "paste" && button.dataset.cmd !== "paste-image";
+        button.disabled = needsSelection && !selection.length;
+        if (button.dataset.cmd === "lock" && selection.length) {
+          button.firstElementChild.textContent = selection.every(isLocked) ? "Unlock" : "Lock";
+        }
+      });
+      contextMenu.hidden = false;
+      contextMenu.style.left = "0px";
+      contextMenu.style.top = "0px";
+      const rect = contextMenu.getBoundingClientRect();
+      const x = clamp(event.clientX, 8, window.innerWidth - rect.width - 8);
+      const y = clamp(event.clientY, 8, window.innerHeight - rect.height - 8);
+      contextMenu.style.left = Math.round(x) + "px";
+      contextMenu.style.top = Math.round(y) + "px";
+      contextMenu.classList.toggle("opens-left", x + rect.width + 184 > window.innerWidth);
+    }
+
+    contextMenu.addEventListener("click", function (event) {
+      const button = event.target.closest("button[data-cmd]");
+      if (!button || button.disabled) return;
+      const cmd = button.dataset.cmd;
+      closeContextMenu();
+      if (cmd === "copy") { copySelection(); writeSelectionToSystemClipboard(); }
+      else if (cmd === "paste") { readSystemClipboard({ point: lastCanvasPoint }); }
+      else if (cmd === "paste-image") { pasteAsImage(); }
+      else if (cmd === "duplicate") duplicateSelection();
+      else if (cmd === "front") reorder("front");
+      else if (cmd === "forward") reorder("forward");
+      else if (cmd === "backward") reorder("backward");
+      else if (cmd === "back") reorder("back");
+      else if (cmd === "center") {
+        const items = mutable();
+        if (items.length) {
+          let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+          items.forEach(function (n) {
+            corners(n).forEach(function (p) {
+              x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+              x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+            });
+          });
+          const dx = currentSize.width / 2 - (x0 + x1) / 2;
+          const dy = currentSize.height / 2 - (y0 + y1) / 2;
+          items.forEach(function (n) {
+            const st = getState(n);
+            applyTransform(n, Object.assign({}, st, { tx: st.tx + dx, ty: st.ty + dy }));
+          });
+          drawSelection();
+        }
+      } else if (cmd === "lock") toggleLock();
+      else if (cmd === "delete") deleteSelection();
+    });
+
+    contextMenu.addEventListener("pointerdown", function (event) { event.stopPropagation(); });
+    document.addEventListener("contextmenu", function (event) {
+      if (event.target.closest && (event.target.closest("#canvas-zoom-wrap") || event.target.closest("#selection-overlay"))) {
+        openContextMenu(event);
+      }
+    });
+    document.addEventListener("pointerdown", function (event) {
+      if (!contextMenu.hidden && !contextMenu.contains(event.target)) closeContextMenu();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !contextMenu.hidden) closeContextMenu();
+    });
+    document.addEventListener("paste", function (event) {
+      if (clipboardTypingTarget(event.target)) return;
+      if (!event.target || !(event.target.closest && event.target.closest("#canvas-zoom-wrap")) && !document.body.classList.contains("studio-page")) return;
+      const handled = readClipboardEvent(event);
+      if (handled) event.preventDefault();
+    });
+    document.addEventListener("pointermove", function (event) {
+      if (event.target && event.target.closest && event.target.closest("#canvas-zoom-wrap")) {
+        lastCanvasPoint = canvasPointFromClient(event.clientX, event.clientY);
+      }
+    }, { passive: true });
+
     function nudge(dx, dy) {
       mutable().forEach(function (n) {
         const st = getState(n);
@@ -2444,8 +2825,8 @@
         }
 
         const key = e.key.toLowerCase();
-        if (mod && key === "c") { if (selection.length) { copySelection(); e.preventDefault(); } return; }
-        if (mod && key === "v") { if (clipboard.length) { pasteClipboard(); e.preventDefault(); } return; }
+        if (mod && key === "c") { if (selection.length) { copySelection(); writeSelectionToSystemClipboard(); e.preventDefault(); } return; }
+        if (mod && key === "v") { return; } // Native paste event handles both system and internal clipboard data.
         if (mod && key === "d") { if (selection.length) duplicateSelection(); e.preventDefault(); return; }
         if (mod && key === "a") { setSelection(allItems()); e.preventDefault(); return; }
         if (mod || !selection.length) return;
@@ -7500,6 +7881,13 @@
         b.appendChild(el("span", "account-name", user.username));
         const menu = el("div", "account-menu");
         menu.hidden = true;
+        const profile = el("div", "account-profile");
+        profile.innerHTML = '<span class="account-profile-label">SIGNED IN</span>';
+        const profileName = el("strong", "account-profile-name", user.username);
+        const profileEmail = el("span", "account-profile-email", user.email);
+        profile.appendChild(profileName);
+        profile.appendChild(profileEmail);
+        menu.appendChild(profile);
         const mine = el("a", "", "My projects");
         mine.href = "studio.html?panel=projects";
         if (document.getElementById("canvas")) {
