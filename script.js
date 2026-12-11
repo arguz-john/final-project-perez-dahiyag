@@ -2480,11 +2480,8 @@
 
       if (!exportBtn || !modal) return;
 
-      let exportDataUrl = "";
-
       function closeModal() {
         modal.hidden = true;
-        exportDataUrl = "";
       }
 
       /* Fonts: an SVG drawn as an image cannot load web fonts by itself, so the fonts the design uses are embedded. */
@@ -2534,53 +2531,228 @@
         })).then(function (parts) { return parts.join("\n"); });
       }
 
-      function renderCanvasToPng(callback) {
+      /* ---------- pages -> pictures ---------- */
+      function currentCanvasPage() {
         const clone = canvas.cloneNode(true);
         const sel = clone.querySelector("#selection-box");
         if (sel) sel.remove();
-
         clone.setAttribute("xmlns", SVG_NS);
         clone.setAttribute("width", currentSize.width);
         clone.setAttribute("height", currentSize.height);
+        return { width: currentSize.width, height: currentSize.height, svg: new XMLSerializer().serializeToString(clone) };
+      }
 
-        const timeout = new Promise(function (resolve) { setTimeout(function () { resolve(""); }, 8000); });
-        Promise.race([fontCssFor(clone), timeout]).catch(function () { return ""; }).then(function (css) {
+      function getPages() {
+        if (window.__rearPages) { try { return window.__rearPages.all(); } catch (e) {} }
+        return [currentCanvasPage()];
+      }
+
+      function pageHasItems(p) { return p.svg.indexOf("canvas-item") !== -1; }
+
+      // returns the page SVG with the fonts it uses embedded (so text looks right outside the app)
+      function pageSvgWithFonts(p) {
+        let doc;
+        try { doc = new DOMParser().parseFromString(p.svg, "image/svg+xml"); } catch (e) { return Promise.resolve(p.svg); }
+        const root = doc.documentElement;
+        if (!root || root.nodeName.toLowerCase() !== "svg") return Promise.resolve(p.svg);
+        root.setAttribute("width", p.width);
+        root.setAttribute("height", p.height);
+        const timeout = new Promise(function (resolve) { setTimeout(function () { resolve(""); }, 6000); });
+        return Promise.race([fontCssFor(root), timeout]).catch(function () { return ""; }).then(function (css) {
           if (css) {
-            const style = document.createElementNS(SVG_NS, "style");
+            const style = doc.createElementNS(SVG_NS, "style");
             style.textContent = css;
-            clone.insertBefore(style, clone.firstChild);
+            root.insertBefore(style, root.firstChild);
           }
+          return new XMLSerializer().serializeToString(root);
+        });
+      }
 
-          const svgString = new XMLSerializer().serializeToString(clone);
-          const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-          const url = URL.createObjectURL(svgBlob);
+      function svgToPng(svgString, w, h, scale) {
+        return new Promise(function (resolve) {
+          const url = URL.createObjectURL(new Blob([svgString], { type: "image/svg+xml;charset=utf-8" }));
           const img = new Image();
-
           img.onload = function () {
             const out = document.createElement("canvas");
-            out.width = currentSize.width;
-            out.height = currentSize.height;
-            const ctx = out.getContext("2d");
-            ctx.drawImage(img, 0, 0, out.width, out.height);
+            out.width = Math.round(w * scale);
+            out.height = Math.round(h * scale);
+            out.getContext("2d").drawImage(img, 0, 0, out.width, out.height);
             URL.revokeObjectURL(url);
-            callback(out.toDataURL("image/png"));
+            resolve(out.toDataURL("image/png"));
           };
-
-          img.onerror = function () {
-            URL.revokeObjectURL(url);
-            callback("");
-          };
-
+          img.onerror = function () { URL.revokeObjectURL(url); resolve(""); };
           img.src = url;
         });
       }
 
+      function renderPagePng(p, scale) {
+        return pageSvgWithFonts(p).then(function (svg) { return svgToPng(svg, p.width, p.height, scale || 1); });
+      }
+
+      // kept for other callers: the current canvas as a PNG
+      function renderCanvasToPng(callback) {
+        renderPagePng(currentCanvasPage(), 1).then(callback);
+      }
+
+      /* ---------- libraries (lib/ folder first, then a CDN) ---------- */
+      const LIBS = {
+        pdf:  { check: function () { return window.jspdf && window.jspdf.jsPDF; },
+                src: ["lib/jspdf.umd.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"] },
+        pptx: { check: function () { return window.PptxGenJS; },
+                src: ["lib/pptxgen.bundle.js", "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"] },
+        docx: { check: function () { return window.docx; },
+                src: ["lib/docx.umd.js", "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"] }
+      };
+      const libPromises = {};
+      function loadLib(name) {
+        const lib = LIBS[name];
+        if (lib.check()) return Promise.resolve(lib.check());
+        if (libPromises[name]) return libPromises[name];
+        libPromises[name] = lib.src.reduce(function (chain, url) {
+          return chain.catch(function () {
+            return new Promise(function (resolve, reject) {
+              const s = document.createElement("script");
+              s.src = url;
+              s.onload = function () { lib.check() ? resolve(lib.check()) : reject(new Error("lib")); };
+              s.onerror = function () { s.remove(); reject(new Error("lib")); };
+              document.head.appendChild(s);
+            });
+          });
+        }, Promise.reject(new Error("start"))).catch(function () {
+          delete libPromises[name];
+          throw new Error("Could not load the " + name.toUpperCase() + " tools. Check your internet connection and try again.");
+        });
+        return libPromises[name];
+      }
+
+      /* ---------- file builders ---------- */
+      function baseName() {
+        const t = (window.__rearPages && window.__rearPages.title()) || "rear-studio-design";
+        return t.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "rear-studio-design";
+      }
+      function saveBlob(blob, name) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+      function dataUrlToBytes(d) {
+        const bin = atob(d.split(",")[1]), arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return arr;
+      }
+      function renderAll(pages, scale) {
+        return pages.reduce(function (chain, p) {
+          return chain.then(function (list) {
+            return renderPagePng(p, scale).then(function (png) {
+              if (!png) throw new Error("A page could not be drawn. Please try again.");
+              list.push(png);
+              return list;
+            });
+          });
+        }, Promise.resolve([]));
+      }
+      function exportScale(pages) {
+        const big = Math.max.apply(null, pages.map(function (p) { return Math.max(p.width, p.height); }));
+        return Math.min(2, 3000 / big);
+      }
+
+      const BUILDERS = {
+        png: function (pages) {
+          return renderAll(pages, 1).then(function (pngs) {
+            pngs.forEach(function (png, i) {
+              setTimeout(function () {
+                saveBlob(new Blob([dataUrlToBytes(png)], { type: "image/png" }),
+                  baseName() + (pngs.length > 1 ? "-page-" + (i + 1) : "") + ".png");
+              }, i * 300);
+            });
+          });
+        },
+        svg: function (pages) {
+          return pages.reduce(function (chain, p, i) {
+            return chain.then(function () {
+              return pageSvgWithFonts(p).then(function (svg) {
+                setTimeout(function () {
+                  saveBlob(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svg], { type: "image/svg+xml" }),
+                    baseName() + (pages.length > 1 ? "-page-" + (i + 1) : "") + ".svg");
+                }, i * 300);
+              });
+            });
+          }, Promise.resolve());
+        },
+        pdf: function (pages) {
+          return Promise.all([loadLib("pdf"), renderAll(pages, exportScale(pages))]).then(function (r) {
+            const JsPDF = r[0], pngs = r[1];
+            let doc = null;
+            pages.forEach(function (p, i) {
+              const orient = p.width >= p.height ? "l" : "p";
+              if (!doc) doc = new JsPDF({ orientation: orient, unit: "px", format: [p.width, p.height], hotfixes: ["px_scaling"] });
+              else doc.addPage([p.width, p.height], orient);
+              doc.addImage(pngs[i], "PNG", 0, 0, p.width, p.height, undefined, "FAST");
+            });
+            saveBlob(doc.output("blob"), baseName() + ".pdf");
+          });
+        },
+        pptx: function (pages) {
+          return Promise.all([loadLib("pptx"), renderAll(pages, exportScale(pages))]).then(function (r) {
+            const Pptx = r[0], pngs = r[1];
+            const pres = new Pptx();
+            const first = pages[0];
+            const W = first.width / 96, H = first.height / 96;
+            pres.defineLayout({ name: "REAR", width: W, height: H });
+            pres.layout = "REAR";
+            pres.title = baseName();
+            pages.forEach(function (p, i) {
+              const slide = pres.addSlide();
+              const k = Math.min(W / (p.width / 96), H / (p.height / 96));
+              const w = (p.width / 96) * k, h = (p.height / 96) * k;
+              slide.addImage({ data: pngs[i], x: (W - w) / 2, y: (H - h) / 2, w: w, h: h });
+            });
+            return pres.write({ outputType: "blob" });
+          }).then(function (blob) { saveBlob(blob, baseName() + ".pptx"); });
+        },
+        docx: function (pages) {
+          return Promise.all([loadLib("docx"), renderAll(pages, exportScale(pages))]).then(function (r) {
+            const D = r[0], pngs = r[1];
+            const sections = pages.map(function (p, i) {
+              return {
+                properties: { page: {
+                  size: { width: Math.round(p.width * 15), height: Math.round(p.height * 15) },
+                  margin: { top: 0, right: 0, bottom: 0, left: 0, header: 0, footer: 0 }
+                } },
+                children: [new D.Paragraph({
+                  spacing: { before: 0, after: 0, line: 240 },
+                  children: [new D.ImageRun({ data: dataUrlToBytes(pngs[i]), transformation: { width: p.width, height: p.height } })]
+                })]
+              };
+            });
+            return D.Packer.toBlob(new D.Document({ title: baseName(), creator: "REAR Studio", sections: sections }));
+          }).then(function (blob) { saveBlob(blob, baseName() + ".docx"); });
+        }
+      };
+
+      const FORMAT_LABEL = { png: "PNG", pdf: "PDF", pptx: "PPTX", docx: "DOCX", svg: "SVG" };
+      function chosenFormat() {
+        const r = modal.querySelector('input[name="export-format"]:checked');
+        return r ? r.value : "png";
+      }
+      function updateConfirmLabel() {
+        confirmBtn.textContent = "Download " + FORMAT_LABEL[chosenFormat()];
+      }
+      modal.querySelectorAll('input[name="export-format"]').forEach(function (r) { r.addEventListener("change", updateConfirmLabel); });
+
+      let exportPages = [];
+
       exportBtn.addEventListener("click", function () {
         select(null);
-        const hasItems = canvas.querySelectorAll(".canvas-item").length > 0;
+        exportPages = getPages();
+        const hasItems = exportPages.some(pageHasItems);
 
         modal.hidden = false;
-        exportDataUrl = "";
+        updateConfirmLabel();
+        const countEl = document.getElementById("export-page-count");
+        if (countEl) countEl.textContent = exportPages.length === 1 ? "1 page" : exportPages.length + " pages (all are included)";
 
         if (!hasItems) {
           warningEl.textContent = "Your canvas is empty. Add text, a shape, or an icon before exporting.";
@@ -2594,13 +2766,12 @@
         previewWrap.hidden = true;
         confirmBtn.disabled = true;
 
-        renderCanvasToPng(function (dataUrl) {
+        renderPagePng(exportPages[0], 1).then(function (dataUrl) {
           if (!dataUrl) {
             warningEl.textContent = "Could not generate a preview right now. Please try again.";
             warningEl.hidden = false;
             return;
           }
-          exportDataUrl = dataUrl;
           previewImg.src = dataUrl;
           previewWrap.hidden = false;
           confirmBtn.disabled = false;
@@ -2608,14 +2779,21 @@
       });
 
       confirmBtn.addEventListener("click", function () {
-        if (!exportDataUrl) return;
-        const link = document.createElement("a");
-        link.href = exportDataUrl;
-        link.download = "rear-studio-design.png";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        closeModal();
+        if (!exportPages.length || confirmBtn.disabled) return;
+        const fmt = chosenFormat();
+        const label = confirmBtn.textContent;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Preparing " + FORMAT_LABEL[fmt] + "…";
+        warningEl.hidden = true;
+        BUILDERS[fmt](exportPages).then(function () {
+          confirmBtn.disabled = false;
+          closeModal();
+        }).catch(function (err) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = label;
+          warningEl.textContent = (err && err.message) || "Export failed. Please try again.";
+          warningEl.hidden = false;
+        });
       });
 
       cancelBtn.addEventListener("click", closeModal);
@@ -2655,6 +2833,49 @@
     }
 
     initEditorChrome();
+    initTopbarScroll();
+
+  /* ---------- Top bar tab strip: ‹ › scroll arrows when the tabs overflow ---------- */
+  function initTopbarScroll() {
+      const strip = document.getElementById("topbar-tabs");
+      const leftBtn = document.getElementById("tabs-scroll-left");
+      const rightBtn = document.getElementById("tabs-scroll-right");
+      if (!strip || !leftBtn || !rightBtn) return;
+
+      const STEP = 160;
+      let queued = false;
+
+      function update() {
+        queued = false;
+        const max = strip.scrollWidth - strip.clientWidth;
+        const overflowing = max > 1;
+        leftBtn.hidden = !overflowing;
+        rightBtn.hidden = !overflowing;
+        leftBtn.disabled = strip.scrollLeft <= 1;
+        rightBtn.disabled = strip.scrollLeft >= max - 1;
+      }
+      function queueUpdate() {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(update);
+      }
+
+      leftBtn.addEventListener("click", function () {
+        strip.scrollBy({ left: -STEP, behavior: "smooth" });
+      });
+      rightBtn.addEventListener("click", function () {
+        strip.scrollBy({ left: STEP, behavior: "smooth" });
+      });
+
+      strip.addEventListener("scroll", queueUpdate, { passive: true });
+      window.addEventListener("resize", queueUpdate);
+      if (typeof ResizeObserver === "function") {
+        const ro = new ResizeObserver(queueUpdate);
+        ro.observe(strip);
+        if (strip.parentElement) ro.observe(strip.parentElement);
+      }
+      update();
+  }
 
   function initEditorChrome() {
       const shell = document.querySelector(".editor-shell");
@@ -4636,6 +4857,7 @@
         }
 
         function placeItem(it) {
+          if (it.pdf) { window.dispatchEvent(new CustomEvent("rear-open-pdf", { detail: it })); return; }
           if (it.video) { window.dispatchEvent(new CustomEvent("rear-place-video", { detail: { name: it.name, poster: it.poster } })); return; }
           if (it.kind === "images" || it.poster) placeImage(it.poster || it.url, it.nw, it.nh);
           else placeFileBadge(it.name, it.ext);
@@ -4697,8 +4919,10 @@
             if (it.poster) b.appendChild(el("span", "up-play", "\u25B6"));
           } else {
             const card = el("span", "up-file-card");
+            if (it.thumb) { const pic = el("img", "up-pdf-thumb"); pic.alt = ""; pic.src = it.thumb; card.appendChild(pic); }
             card.appendChild(el("span", "up-file-ext", (it.ext || "file").toUpperCase().slice(0, 4)));
             card.appendChild(el("span", "up-file-name", it.name));
+            if (it.pdf) card.appendChild(el("span", "up-pdf-count", it.pdf.pages + (it.pdf.pages === 1 ? " slide" : " slides")));
             b.appendChild(card);
           }
           b.addEventListener("click", function () { placeItem(it); });
@@ -4720,6 +4944,11 @@
           window.dispatchEvent(new CustomEvent("rear-upload-added", { detail: it }));
           render();
         }
+
+        window.__rearUploads = {
+          say: say, addItem: addItem, refresh: function () { render(); },
+          hasPdf: function (id) { return items.some(function (i) { return i.pdf && i.pdf.id === id; }); }
+        };
 
         function matchesQuery(text, q) {
           return !q || text.toLowerCase().indexOf(q) !== -1;
@@ -4826,6 +5055,10 @@
         }
 
         function readFile(file) {
+          if (extOf(file.name) === "pdf" || file.type === "application/pdf") {
+            window.dispatchEvent(new CustomEvent("rear-import-pdf", { detail: { file: file } }));
+            return;
+          }
           if (file.type && file.type.indexOf("video/") === 0) { readVideo(file); return; }
           const isImage = (file.type && file.type.indexOf("image/") === 0) || extOf(file.name) === "svg";
           const ext = extOf(file.name);
@@ -5187,28 +5420,1482 @@
         });
       })();
 
-      // Pages (+ button)
-      const addPageBtn = document.getElementById("add-page-btn");
+      /* =========================================================
+         PAGES (live thumbnails), ACCOUNT SAVING, SHARE + ROLES
+         Every page keeps its own size, background, pattern and items.
+         The page on the canvas is copied into pages[] (snapshotCurrent)
+         before you leave it, and drawn back by loadPage().
+         ========================================================= */
       const pageStrip = document.querySelector(".page-strip");
+      const addPageBtn = document.getElementById("add-page-btn");
       const pageCountReadout = document.getElementById("page-count-readout");
-      let pageTotal = 1;
-      if (addPageBtn && pageStrip) {
-        addPageBtn.addEventListener("click", function () {
-          pageTotal += 1;
-          const thumb = document.createElement("button");
-          thumb.type = "button";
-          thumb.className = "page-thumb";
-          thumb.setAttribute("aria-label", "Page " + pageTotal);
-          thumb.innerHTML = '<span class="page-thumb-num">' + pageTotal + '</span>';
-          thumb.addEventListener("click", function () {
-            pageStrip.querySelectorAll(".page-thumb").forEach(function (t) {
-              t.classList.remove("is-active");
-            });
-            thumb.classList.add("is-active");
-          });
-          pageStrip.insertBefore(thumb, addPageBtn);
-          if (pageCountReadout) pageCountReadout.textContent = pageTotal + "/" + pageTotal;
+      const titleInput = byId("design-title-input");
+      const saveStatus = byId("save-status");
+      const bodyEl = document.body;
+      const Auth = window.REARAuth;
+
+      const DIRS = { diagonal: [0, 0, 1, 1], vertical: [0, 0, 0, 1], horizontal: [0, 0, 1, 0] };
+      let pages = [];
+      let pageIndex = 0;
+      let suppressChange = 0;     // above 0 while the app itself is redrawing the canvas
+      let thumbTimer = null;
+      const ctx = { projectId: "", mode: "owner", noSave: false, dirty: false, shareKey: "", ownerName: "" };
+
+      function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+      function isReadOnly() { return ctx.mode === "viewer" || ctx.mode === "commenter"; }
+
+      function makeBlankPage(size) {
+        const s = size || currentSize;
+        return {
+          id: newId("pg"),
+          size: { width: s.width, height: s.height, name: s.name || "Custom" },
+          bg: { mode: "solid", color: "#ffffff", color2: "#2f7bff", direction: "diagonal" },
+          pat: { type: "none", color: "#0b2a5b", opacity: 0.3 },
+          items: "", filters: "", thumb: "", transition: "none"
+        };
+      }
+
+      function layerNodes() {
+        return Array.prototype.slice.call(canvas.querySelectorAll(":scope > :not(#canvas-defs):not(#canvas-bg):not(#canvas-pattern):not(#selection-box)"));
+      }
+
+      function snapshotCurrent() {
+        const p = pages[pageIndex];
+        if (!p) return;
+        p.size = { width: currentSize.width, height: currentSize.height, name: currentSize.name || "Custom" };
+        p.bg = Object.assign({}, background);
+        p.pat = Object.assign({}, pattern);
+        p.items = layerNodes().map(function (n) { return n.outerHTML; }).join("").replace(/visibility:\s*hidden;?/g, "");
+        p.filters = Array.prototype.map.call(canvasDefs.querySelectorAll("filter[id^='shadow-']"), function (f) { return f.outerHTML; }).join("");
+      }
+
+      function parseInto(html, target, before) {
+        if (!html) return;
+        const tmp = document.createElementNS(SVG_NS, "svg");
+        tmp.innerHTML = html;
+        while (tmp.firstChild) target.insertBefore(tmp.firstChild, before || null);
+      }
+
+      function loadPage(p) {
+        suppressChange++;
+        select(null);
+        clearCanvasItems();
+        applySize(p.size.width, p.size.height, p.size.name || "Custom");
+        Object.assign(background, p.bg);
+        Object.assign(pattern, p.pat);
+        colorInput.value = background.color;
+        color2Input.value = background.color2;
+        directionInput.value = background.direction;
+        patternColorInput.value = pattern.color;
+        opacityInput.value = Math.round(pattern.opacity * 100);
+        applyBackground();
+        renderPattern();
+        parseInto(p.filters, canvasDefs, null);
+        parseInto(p.items, canvas, selectionBox || null);
+        refreshSelection();
+        setTimeout(function () { suppressChange = Math.max(0, suppressChange - 1); }, 0);
+      }
+
+      /* ----- thumbnails: a tiny picture of the page, built from the saved page data ----- */
+      function composePageSvgString(p, fit) {
+        const W = p.size.width, H = p.size.height;
+        let defs = p.filters || "", fill = p.bg.color, overlay = "";
+        if (p.bg.mode === "gradient") {
+          const d = DIRS[p.bg.direction] || DIRS.diagonal;
+          defs += '<linearGradient id="tg" x1="' + d[0] + '" y1="' + d[1] + '" x2="' + d[2] + '" y2="' + d[3] + '">' +
+                  '<stop offset="0" stop-color="' + p.bg.color + '"/><stop offset="1" stop-color="' + p.bg.color2 + '"/></linearGradient>';
+          fill = "url(#tg)";
+        }
+        if (p.pat.type !== "none") {
+          const tile = Math.max(8, Math.round(Math.min(W, H) / 16)), c = p.pat.color;
+          let shape = "", extra = "";
+          if (p.pat.type === "dots") shape = '<circle cx="' + tile / 2 + '" cy="' + tile / 2 + '" r="' + tile / 9 + '" fill="' + c + '"/>';
+          else if (p.pat.type === "grid") shape = '<path d="M' + tile + ' 0H0V' + tile + '" fill="none" stroke="' + c + '" stroke-width="' + Math.max(1, tile / 25) + '"/>';
+          else { extra = ' patternTransform="rotate(45)"'; shape = '<rect width="' + tile / 4 + '" height="' + tile + '" fill="' + c + '"/>'; }
+          defs += '<pattern id="tp" width="' + tile + '" height="' + tile + '" patternUnits="userSpaceOnUse"' + extra + '>' + shape + '</pattern>';
+          overlay = '<rect width="' + W + '" height="' + H + '" fill="url(#tp)" opacity="' + p.pat.opacity + '"/>';
+        }
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+        if (fit) {                       // thumbnails + Present mode: the whole design always fits its frame
+          svg.setAttribute("width", "100%");
+          svg.setAttribute("height", "100%");
+          svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+        } else {                         // exports keep the real pixel size
+          svg.setAttribute("width", W);
+          svg.setAttribute("height", H);
+        }
+        svg.innerHTML = "<defs>" + defs + '</defs><rect width="' + W + '" height="' + H + '" fill="' + fill + '"/>' + overlay + (p.items || "");
+        svg.setAttribute("xmlns", SVG_NS);
+        return new XMLSerializer().serializeToString(svg);
+      }
+
+      function composePageSvg(p) {
+        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(composePageSvgString(p, true));
+      }
+
+      /* every page as an SVG string: used by the exporter (PNG, PDF, PPTX, DOCX, SVG) */
+      window.__rearPages = {
+        all: function () {
+          snapshotCurrent();
+          return pages.map(function (p) { return { width: p.size.width, height: p.size.height, svg: composePageSvgString(p) }; });
+        },
+        title: function () { return (titleInput && titleInput.value) || "rear-studio-design"; }
+      };
+
+      function makeThumb(p) {
+        try { p.thumb = composePageSvg(p); } catch (e) { p.thumb = ""; }
+        return p.thumb;
+      }
+
+      /* thumbnail frame = the page's own ratio: fixed height (56px), width follows the ratio
+         (clamped), and the height is re-derived when the width is clamped so it never stretches */
+      const THUMB_H = 56, THUMB_MIN_W = 32, THUMB_MAX_W = 112;
+      function thumbBox(p, scale) {
+        const k = scale || 1;
+        const ratio = p.size.width / p.size.height;
+        const w = Math.min(THUMB_MAX_W * k, Math.max(THUMB_MIN_W * k, THUMB_H * k * ratio));
+        return { w: Math.round(w), h: Math.round(w / ratio) };
+      }
+      function sizeThumb(node, p, scale) {
+        const b = thumbBox(p, scale);
+        node.style.width = b.w + "px";
+        node.style.height = b.h + "px";
+        node.style.aspectRatio = p.size.width + " / " + p.size.height;
+      }
+
+      function paintThumb(i) {
+        const btn = pageStrip.querySelector('.page-thumb[data-page="' + i + '"]');
+        if (!btn || !pages[i]) return;
+        sizeThumb(btn, pages[i]);
+        const img = btn.querySelector("img");
+        if (img) img.src = pages[i].thumb || "";
+      }
+
+      /* ----- the strip: thumbnail + number badge + active border ----- */
+      function updateReadout() {
+        if (pageCountReadout) pageCountReadout.textContent = (pageIndex + 1) + " / " + pages.length;
+      }
+
+      function renderPageStrip() {
+        pageStrip.querySelectorAll(".page-card").forEach(function (n) { n.remove(); });
+        pages.forEach(function (p, i) {
+          if (!p.thumb) makeThumb(p);
+          const active = i === pageIndex;
+          const card = el("div", "page-card");
+          const btn = el("button", "page-thumb" + (active ? " is-active" : ""));
+          btn.type = "button";
+          btn.dataset.page = String(i);
+          sizeThumb(btn, p);
+          btn.setAttribute("aria-label", "Go to page " + (i + 1) + " of " + pages.length);
+          if (active) btn.setAttribute("aria-current", "true");
+          const img = el("img", "page-thumb-img");
+          img.alt = "";
+          img.draggable = false;
+          img.src = p.thumb || "";
+          btn.appendChild(img);
+          btn.appendChild(el("span", "page-thumb-num", String(i + 1)));
+          btn.addEventListener("click", function () { goToPage(i); });
+          card.appendChild(btn);
+          if (pages.length > 1 && !isReadOnly()) {
+            const del = el("button", "page-del", "\u00D7");
+            del.type = "button";
+            del.title = "Delete page " + (i + 1);
+            del.setAttribute("aria-label", "Delete page " + (i + 1));
+            del.addEventListener("click", function (e) { e.stopPropagation(); deletePage(i); });
+            card.appendChild(del);
+          }
+          pageStrip.insertBefore(card, addPageBtn);
         });
+        updateReadout();
+        syncAnimPanel();
+        const act = pageStrip.querySelector(".page-thumb.is-active");
+        if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+
+      function goToPage(i) {
+        if (i === pageIndex || !pages[i]) return;
+        snapshotCurrent();
+        makeThumb(pages[pageIndex]);
+        pageIndex = i;
+        loadPage(pages[i]);
+        renderPageStrip();
+        refreshComments();
+      }
+
+      function addPage() {
+        if (isReadOnly()) return;
+        snapshotCurrent();
+        makeThumb(pages[pageIndex]);
+        pages.push(makeBlankPage());
+        pageIndex = pages.length - 1;
+        loadPage(pages[pageIndex]);
+        makeThumb(pages[pageIndex]);
+        renderPageStrip();
+        markDirty();
+      }
+
+      function deletePage(i) {
+        if (pages.length < 2 || isReadOnly()) return;
+        if (!window.confirm("Delete page " + (i + 1) + "? This cannot be undone.")) return;
+        snapshotCurrent();
+        pages.splice(i, 1);
+        pageIndex = Math.min(pageIndex > i ? pageIndex - 1 : pageIndex, pages.length - 1);
+        loadPage(pages[pageIndex]);
+        renderPageStrip();
+        markDirty();
+      }
+
+      if (addPageBtn && pageStrip) addPageBtn.addEventListener("click", addPage);
+
+      /* ----- keep the current page's thumbnail live ----- */
+      function onCanvasChanged() {
+        if (suppressChange) return;
+        markDirty();
+        clearTimeout(thumbTimer);
+        thumbTimer = setTimeout(function () {
+          snapshotCurrent();
+          makeThumb(pages[pageIndex]);
+          paintThumb(pageIndex);
+        }, 120);
+      }
+      if (window.MutationObserver) {
+        new MutationObserver(function (records) {
+          const real = records.some(function (r) {
+            return !(r.target === canvas && (r.attributeName === "style" || r.attributeName === "class"));
+          });
+          if (real) onCanvasChanged();
+        }).observe(canvas, { childList: true, subtree: true, attributes: true, characterData: true });
+      }
+      titleInput.addEventListener("input", function () { if (!isReadOnly()) markDirty(); });
+
+      /* =========================================================
+         ANIMATE (10 slide transitions) + PRESENT MODE
+         The chosen transition lives on each page object as page.transition.
+         ========================================================= */
+      const TRANSITIONS = {
+        "none":        { label: "None" },
+        "fade":        { label: "Fade In",          ms: 600, easing: "ease-out",
+                         frames: [{ opacity: 0 }, { opacity: 1 }] },
+        "slide-right": { label: "Slide from Right", ms: 550, easing: "cubic-bezier(.22,.8,.3,1)",
+                         frames: [{ transform: "translateX(100%)" }, { transform: "translateX(0)" }] },
+        "slide-left":  { label: "Slide from Left",  ms: 550, easing: "cubic-bezier(.22,.8,.3,1)",
+                         frames: [{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }] },
+        "slide-up":    { label: "Slide Up",         ms: 550, easing: "cubic-bezier(.22,.8,.3,1)",
+                         frames: [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }] },
+        "zoom-in":     { label: "Zoom In",          ms: 550, easing: "ease-out",
+                         frames: [{ transform: "scale(.4)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }] },
+        "zoom-out":    { label: "Zoom Out",         ms: 550, easing: "ease-out",
+                         frames: [{ transform: "scale(1.8)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }] },
+        "pop":         { label: "Pop / Bounce",     ms: 750, easing: "ease-out",
+                         frames: [{ transform: "scale(.3)", opacity: 0, offset: 0 },
+                                  { transform: "scale(1.1)", opacity: 1, offset: 0.55 },
+                                  { transform: "scale(.95)", opacity: 1, offset: 0.78 },
+                                  { transform: "scale(1)", opacity: 1, offset: 1 }] },
+        "flip":        { label: "Flip Horizontal",  ms: 700, easing: "ease-out",
+                         frames: [{ transform: "perspective(1200px) rotateY(-90deg)", opacity: 0 },
+                                  { transform: "perspective(1200px) rotateY(0deg)", opacity: 1 }] },
+        "wipe":        { label: "Wipe / Reveal",    ms: 700, easing: "ease-in-out",
+                         frames: [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }] }
+      };
+
+      function slideTransition(p) { return p && TRANSITIONS[p.transition] ? p.transition : "none"; }
+
+      /* plays a transition on any element (Web Animations API, so it cleans itself up) */
+      function playTransition(node, id, force) {
+        const t = TRANSITIONS[id];
+        if (!node || !t || !t.frames || !node.animate) return null;
+        if (!force && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+        if (node._rearAnim) node._rearAnim.cancel();
+        node._rearAnim = node.animate(t.frames, { duration: t.ms, easing: t.easing, fill: "backwards" });
+        return node._rearAnim;
+      }
+
+      /* ----- Animate panel (top bar tab "Animate") ----- */
+      const animCards = Array.prototype.slice.call(document.querySelectorAll("[data-anim]"));
+      const animStatus = document.getElementById("anim-status");
+      let animChoice = "none";
+
+      function paintAnimChoice() {
+        animCards.forEach(function (c) {
+          const on = c.dataset.anim === animChoice;
+          c.classList.toggle("is-active", on);
+          c.setAttribute("aria-checked", String(on));
+        });
+      }
+      function animSay(msg) { if (animStatus) animStatus.textContent = msg || ""; }
+
+      /* when the active page changes, the panel shows that slide's own transition */
+      function syncAnimPanel() {
+        if (!animCards.length || !pages[pageIndex]) return;
+        animChoice = slideTransition(pages[pageIndex]);
+        paintAnimChoice();
+        animSay("Slide " + (pageIndex + 1) + " uses: " + TRANSITIONS[animChoice].label + ".");
+      }
+
+      function applyTransition(scope) {
+        if (isReadOnly() || !pages.length) return;
+        if (scope === "all") {
+          pages.forEach(function (p) { p.transition = animChoice; });
+          animSay("\u201C" + TRANSITIONS[animChoice].label + "\u201D applied to all " + pages.length + (pages.length === 1 ? " slide." : " slides."));
+        } else {
+          pages[pageIndex].transition = animChoice;
+          animSay("\u201C" + TRANSITIONS[animChoice].label + "\u201D applied to slide " + (pageIndex + 1) + " only.");
+        }
+        markDirty();
+      }
+
+      function previewTransition() {
+        if (animChoice === "none") { animSay("None: the slide simply appears, with no animation."); return; }
+        const scroller = document.querySelector(".stage-scroll");
+        const wrap = document.getElementById("canvas-zoom-wrap");
+        const anim = playTransition(canvas, animChoice, true);   // animates the canvas picture only
+        if (!anim) return;
+        if (scroller) scroller.classList.add("is-previewing");   // clips slides that enter from the edge
+        if (wrap) wrap.classList.add("is-previewing");           // hides the selection handles while it plays
+        const done = function () {
+          if (scroller) scroller.classList.remove("is-previewing");
+          if (wrap) wrap.classList.remove("is-previewing");
+        };
+        anim.onfinish = done;
+        anim.oncancel = done;
+      }
+
+      animCards.forEach(function (c) {
+        c.addEventListener("click", function () { animChoice = c.dataset.anim; paintAnimChoice(); });
+      });
+      (function () {
+        const prev = document.getElementById("anim-preview");
+        const one = document.getElementById("anim-apply-this");
+        const all = document.getElementById("anim-apply-all");
+        if (prev) prev.addEventListener("click", previewTransition);
+        if (one) one.addEventListener("click", function () { applyTransition("this"); });
+        if (all) all.addEventListener("click", function () { applyTransition("all"); });
+      })();
+
+      /* ----- Present mode: full-screen overlay with slide navigation ----- */
+      (function initPresent() {
+        const overlay = document.getElementById("present-overlay");
+        const stage = document.getElementById("present-stage");
+        const slide = document.getElementById("present-slide");
+        const bar = document.getElementById("present-bar");
+        const indicator = document.getElementById("present-indicator");
+        const strip = document.getElementById("present-strip");
+        const prevBtn = document.getElementById("present-prev");
+        const nextBtn = document.getElementById("present-next");
+        const exitBtn = document.getElementById("present-exit");
+        if (!overlay || !stage || !slide || !bar) return;
+
+        let isOpen = false, idx = 0, idleTimer = null;
+
+        function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+        function enterFs() {
+          const req = overlay.requestFullscreen || overlay.webkitRequestFullscreen;
+          if (!req) return;                                  // no Fullscreen API: the overlay still covers the page
+          try {
+            const r = req.call(overlay);
+            if (r && r.catch) r.catch(function () {});       // blocked: stay in the full-window overlay
+          } catch (e) { /* same fallback */ }
+        }
+        function leaveFs() {
+          if (!fsElement()) return;
+          const out = document.exitFullscreen || document.webkitExitFullscreen;
+          try { const r = out.call(document); if (r && r.catch) r.catch(function () {}); } catch (e) { /* ignore */ }
+        }
+
+        /* the page as an inline SVG, ids renamed so they cannot clash with the editor canvas */
+        function slideMarkup(p) {
+          return composePageSvgString(p, true)
+            .replace(/id="tg"/g, 'id="pv-tg"').replace(/url\(#tg\)/g, "url(#pv-tg)")
+            .replace(/id="tp"/g, 'id="pv-tp"').replace(/url\(#tp\)/g, "url(#pv-tp)");
+        }
+
+        function fitSlide() {
+          const p = pages[idx];
+          if (!p) return;
+          const k = Math.min(stage.clientWidth / p.size.width, stage.clientHeight / p.size.height);
+          slide.style.width = Math.max(1, Math.floor(p.size.width * k)) + "px";
+          slide.style.height = Math.max(1, Math.floor(p.size.height * k)) + "px";
+        }
+
+        function updateUi() {
+          indicator.textContent = "Slide " + (idx + 1) + " of " + pages.length;
+          prevBtn.disabled = idx <= 0;
+          nextBtn.disabled = idx >= pages.length - 1;
+          strip.querySelectorAll(".present-thumb").forEach(function (b, i) {
+            const on = i === idx;
+            b.classList.toggle("is-active", on);
+            if (on) { b.setAttribute("aria-current", "true"); if (b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+            else b.removeAttribute("aria-current");
+          });
+        }
+
+        function show(i, animate) {
+          if (!pages[i]) return;
+          idx = i;
+          slide.innerHTML = slideMarkup(pages[i]);
+          fitSlide();
+          updateUi();
+          wake();
+          if (animate) playTransition(slide, slideTransition(pages[i]));
+        }
+        function next() { if (idx < pages.length - 1) show(idx + 1, true); }
+        function prev() { if (idx > 0) show(idx - 1, true); }
+
+        function buildStrip() {
+          strip.innerHTML = "";
+          pages.forEach(function (p, i) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "present-thumb";
+            b.title = "Slide " + (i + 1);
+            b.setAttribute("aria-label", "Go to slide " + (i + 1));
+            sizeThumb(b, p, 44 / THUMB_H);                   // same ratio rule as the bottom strip, smaller
+            const img = document.createElement("img");
+            img.alt = "";
+            img.draggable = false;
+            img.src = p.thumb || makeThumb(p);
+            b.appendChild(img);
+            b.addEventListener("click", function () { show(i, true); });
+            strip.appendChild(b);
+          });
+        }
+
+        function open() {
+          if (isOpen || !pages.length) return;
+          snapshotCurrent();                                 // pick up the latest edits on the canvas
+          makeThumb(pages[pageIndex]);
+          idx = pageIndex;
+          isOpen = true;
+          document.body.classList.add("is-presenting");
+          overlay.hidden = false;
+          enterFs();
+          buildStrip();
+          show(idx, true);
+          stage.focus({ preventScroll: true });
+        }
+
+        function close() {
+          if (!isOpen) return;
+          isOpen = false;
+          clearTimeout(idleTimer);
+          overlay.hidden = true;
+          overlay.classList.remove("is-idle");
+          document.body.classList.remove("is-presenting");
+          slide.innerHTML = "";
+          leaveFs();
+        }
+
+        /* controls fade away after a moment without mouse movement */
+        function wake() {
+          overlay.classList.remove("is-idle");
+          clearTimeout(idleTimer);
+          idleTimer = setTimeout(function () {
+            if (isOpen && !bar.matches(":hover")) overlay.classList.add("is-idle");
+          }, 2800);
+        }
+
+        prevBtn.addEventListener("click", prev);
+        nextBtn.addEventListener("click", next);
+        exitBtn.addEventListener("click", close);
+        stage.addEventListener("click", function (e) {
+          if (e.clientX < stage.clientWidth * 0.3) prev(); else next();
+        });
+        overlay.addEventListener("mousemove", wake);
+        overlay.addEventListener("touchstart", wake, { passive: true });
+
+        /* keyboard: captured first so the editor's own shortcuts (Delete, arrows...) never fire while presenting */
+        window.addEventListener("keydown", function (e) {
+          if (!isOpen) return;
+          const k = e.key;
+          let handled = true;
+          if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Spacebar") next();
+          else if (k === "ArrowLeft" || k === "PageUp") prev();
+          else if (k === "Home") show(0, true);
+          else if (k === "End") show(pages.length - 1, true);
+          else if (k === "Escape") close();
+          else handled = false;
+          if (handled) e.preventDefault();
+          e.stopPropagation();
+          wake();
+        }, true);
+        window.addEventListener("keyup", function (e) {       // stops Space from also "clicking" a focused button
+          if (isOpen && e.key === " ") e.preventDefault();
+        }, true);
+
+        /* leaving full screen with the browser's own Esc closes the presentation too */
+        function onFsChange() { if (isOpen && !fsElement()) close(); else if (isOpen) fitSlide(); }
+        document.addEventListener("fullscreenchange", onFsChange);
+        document.addEventListener("webkitfullscreenchange", onFsChange);
+        window.addEventListener("resize", function () { if (isOpen) fitSlide(); });
+
+        ["btn-present", "anim-present-btn"].forEach(function (id) {
+          const b = document.getElementById(id);
+          if (b) b.addEventListener("click", open);
+        });
+      })();
+
+      /* ----- the design as one object (used for saving and for share links) ----- */
+      function collectProject(forShare) {
+        snapshotCurrent();
+        makeThumb(pages[pageIndex]);
+        return {
+          id: ctx.projectId,
+          title: titleInput.value || "Untitled design",
+          updated: Date.now(),
+          index: pageIndex,
+          pages: pages.map(function (p) {
+            return { id: p.id, size: p.size, bg: p.bg, pat: p.pat, items: p.items, filters: p.filters, transition: p.transition || "none", thumb: forShare ? "" : p.thumb, pdfId: p.pdfId, pdfName: p.pdfName, pdfPage: p.pdfPage };
+          })
+        };
+      }
+
+      function loadProject(data) {
+        suppressChange++;
+        pages = (data.pages || []).map(function (p) {
+          const blank = makeBlankPage();
+          return Object.assign(blank, p, { thumb: "" });
+        });
+        if (!pages.length) pages = [makeBlankPage()];
+        pageIndex = Math.min(Math.max(0, data.index || 0), pages.length - 1);
+        ctx.projectId = data.id || newId("pr");
+        titleInput.value = data.title || "Untitled design";
+        loadPage(pages[pageIndex]);
+        renderPageStrip();
+        restorePdfEntries();
+        setTimeout(function () { suppressChange = Math.max(0, suppressChange - 1); setClean(); }, 0);
+      }
+
+      function newBlankDesign() {
+        const first = makeBlankPage({ width: 1280, height: 720, name: "Presentation Slide" });
+        loadProject({ id: newId("pr"), title: "Untitled design \u2013 Presentation", index: 0, pages: [first] });
+        ctx.mode = "owner"; ctx.noSave = false;
+        setMode("owner");
+      }
+
+      /* ----- saving under the signed-in account ----- */
+      function setStatus(text, kind) {
+        if (!saveStatus) return;
+        saveStatus.textContent = text;
+        saveStatus.dataset.kind = kind || "";
+      }
+      function currentUser() { return Auth.current(); }
+
+      function describeStatus() {
+        if (ctx.noSave) { setStatus(isReadOnly() ? "View only" : "Shared copy \u2013 not saved", "info"); return; }
+        if (!currentUser()) { setStatus(ctx.dirty ? "Not saved \u2013 log in to keep it" : "Log in to save", ctx.dirty ? "warn" : "info"); return; }
+        setStatus(ctx.dirty ? "Unsaved changes\u2026" : "All changes saved", ctx.dirty ? "warn" : "ok");
+      }
+
+      function setClean() { ctx.dirty = false; describeStatus(); }
+
+      let autosaveTimer = null;
+      function markDirty() {
+        if (ctx.noSave || isReadOnly()) return;
+        ctx.dirty = true;
+        describeStatus();
+        if (currentUser()) {
+          clearTimeout(autosaveTimer);
+          autosaveTimer = setTimeout(saveNow, 1200);
+        }
+      }
+
+      function saveNow() {
+        clearTimeout(autosaveTimer);
+        const user = currentUser();
+        if (!user || ctx.noSave || isReadOnly()) return false;
+        const project = collectProject(false);
+        project.owner = user.id;
+        project.ownerName = user.username;
+        const first = project.pages[0];
+        project.cover = first && first.thumb && first.thumb.length < 60000 ? first.thumb : "";
+        project.pages.forEach(function (p) { p.thumb = ""; });
+        const list = Auth.getProjects(user.id).filter(function (p) { return p.id !== project.id; });
+        list.unshift(project);
+        if (!Auth.setProjects(user.id, list)) {
+          setStatus("Could not save \u2013 browser storage is full", "error");
+          return false;
+        }
+        ctx.dirty = false;
+        describeStatus();
+        renderSaved();
+        return true;
+      }
+
+      byId("btn-save").addEventListener("click", function () {
+        if (!currentUser()) { Auth.openModal("login", "Log in or sign up to save your design to your account."); return; }
+        if (saveNow()) setStatus("Saved just now", "ok");
+      });
+
+      // a Log Out must never throw work away
+      Auth.setBeforeLogOut(function () {
+        if (!ctx.dirty || ctx.noSave) return true;
+        return askUnsaved();
+      });
+
+      function askUnsaved() {
+        return new Promise(function (resolve) {
+          const box = byId("unsaved-modal");
+          box.hidden = false;
+          function done(answer) {
+            box.hidden = true;
+            byId("unsaved-save").onclick = byId("unsaved-discard").onclick = byId("unsaved-cancel").onclick = null;
+            resolve(answer);
+          }
+          byId("unsaved-save").onclick = function () { done(saveNow() !== false); };
+          byId("unsaved-discard").onclick = function () { done(true); };
+          byId("unsaved-cancel").onclick = function () { done(false); };
+        });
+      }
+
+      Auth.onChange(function (user) {
+        if (!user) {
+          // logged out: clear the previous person's work off the screen
+          clearTimeout(autosaveTimer);
+          if (!ctx.noSave) newBlankDesign();
+        } else if (!ctx.noSave && ctx.dirty) {
+          saveNow();            // keep the work you did as a guest
+        }
+        describeStatus();
+        renderSaved();
+      });
+
+      window.addEventListener("beforeunload", function (e) {
+        if (ctx.leaving || ctx.noSave || isReadOnly() || !ctx.dirty) return;
+        if (currentUser() && saveNow()) return;       // saved in time, nothing to warn about
+        e.preventDefault();
+        e.returnValue = "";
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden && ctx.dirty && currentUser()) saveNow();
+      });
+
+      /* ----- Projects panel: saved designs + designs shared with you ----- */
+      const savedSec = byId("pj-saved"), savedGrid = byId("pj-saved-grid");
+      const sharedSec = byId("pj-shared"), sharedGrid = byId("pj-shared-grid");
+      const loginNote = byId("pj-login-note"), projSearch = byId("drawer-project-search");
+
+      function timeAgo(t) {
+        const m = Math.round((Date.now() - t) / 60000);
+        if (m < 1) return "just now";
+        if (m < 60) return m + " min ago";
+        if (m < 1440) return Math.round(m / 60) + " h ago";
+        return new Date(t).toLocaleDateString();
+      }
+
+      function projectCard(p, role, onOpen, onDelete) {
+        const wrap = el("div", "pj-saved-item");
+        const b = el("button", "pj-card" + (p.id === ctx.projectId ? " is-current" : ""));
+        b.type = "button";
+        b.setAttribute("aria-label", "Open " + p.title);
+        const thumb = el("span", "pj-thumb");
+        if (p.cover) { const im = el("img", "pj-cover"); im.alt = ""; im.src = p.cover; thumb.appendChild(im); }
+        else thumb.appendChild(el("span", "pj-nocover", "\u25A6"));
+        b.appendChild(thumb);
+        const t = el("span", "pj-card-title", p.title);
+        t.title = p.title;
+        b.appendChild(t);
+        const n = (p.pages || []).length;
+        b.appendChild(el("span", "pj-card-sub", (role ? role.charAt(0).toUpperCase() + role.slice(1) + " \u00B7 " + (p.ownerName || "owner") : n + (n === 1 ? " page" : " pages") + " \u00B7 " + timeAgo(p.updated))));
+        b.addEventListener("click", onOpen);
+        wrap.appendChild(b);
+        if (onDelete) {
+          const x = el("button", "pj-del", "\u00D7");
+          x.type = "button";
+          x.title = "Delete this saved design";
+          x.setAttribute("aria-label", "Delete " + p.title);
+          x.addEventListener("click", onDelete);
+          wrap.appendChild(x);
+        }
+        return wrap;
+      }
+
+      function sharesForUser(user) {
+        if (!user) return [];
+        const mine = [user.email.toLowerCase(), user.username.toLowerCase()];
+        return Auth.readJSON("rear-shares", []).filter(function (s) { return mine.indexOf(s.invitee) !== -1 && s.owner !== user.id; });
+      }
+
+      function renderSaved() {
+        if (!savedSec) return;
+        const user = currentUser();
+        const q = projSearch ? projSearch.value.trim().toLowerCase() : "";
+        loginNote.hidden = !!user;
+        savedGrid.innerHTML = "";
+        sharedGrid.innerHTML = "";
+        const mine = user ? Auth.getProjects(user.id).filter(function (p) { return !q || p.title.toLowerCase().indexOf(q) !== -1; }) : [];
+        savedSec.hidden = !user;
+        byId("pj-saved-empty").hidden = !user || mine.length > 0;
+        mine.forEach(function (p) {
+          savedGrid.appendChild(projectCard(p, "", function () { openOwn(p); }, function () {
+            if (!window.confirm("Delete \"" + p.title + "\" from your account?")) return;
+            Auth.setProjects(user.id, Auth.getProjects(user.id).filter(function (x) { return x.id !== p.id; }));
+            renderSaved();
+          }));
+        });
+        let sharedCount = 0;
+        sharesForUser(user).forEach(function (s) {
+          const owner = Auth.getProjects(s.owner).filter(function (p) { return p.id === s.pid; })[0];
+          if (!owner || (q && owner.title.toLowerCase().indexOf(q) === -1)) return;
+          sharedCount++;
+          sharedGrid.appendChild(projectCard(owner, s.role, function () { openShared(owner, s.role); }, null));
+        });
+        sharedSec.hidden = !sharedCount;
+      }
+
+      function openOwn(p) {
+        const go = function () {
+          ctx.noSave = false;
+          loadProject(JSON.parse(JSON.stringify(p)));
+          setMode("owner");
+          renderSaved();
+        };
+        if (ctx.dirty && !ctx.noSave && currentUser()) saveNow();
+        else if (ctx.dirty && !ctx.noSave && !window.confirm("Open this design? Your current unsaved design will be replaced.")) return;
+        go();
+      }
+
+      if (projSearch) projSearch.addEventListener("input", renderSaved);
+      byId("pj-login-btn").addEventListener("click", function () { Auth.openModal("login", "Log in to see the designs saved to your account."); });
+      window.addEventListener("rear-rail-change", function (e) { if (e.detail && e.detail.view === "projects") renderSaved(); });
+
+      /* ----- permission modes: owner, editor, commenter, viewer ----- */
+      const ROLE_TEXT = {
+        viewer: "can only view this design",
+        commenter: "can view the design and leave comments",
+        editor: "can edit slides and elements"
+      };
+      const banner = byId("shared-banner");
+
+      function setMode(role) {
+        ctx.mode = role;
+        ["viewer", "commenter", "editor"].forEach(function (r) { bodyEl.classList.toggle("mode-" + r, r === role); });
+        bodyEl.classList.toggle("is-shared", role !== "owner");
+        bodyEl.classList.toggle("is-readonly", isReadOnly());
+        bodyEl.classList.toggle("has-banner", role !== "owner");
+        titleInput.readOnly = isReadOnly();
+        banner.hidden = role === "owner";
+        if (role !== "owner") {
+          byId("shared-banner-text").textContent = "Shared design" + (ctx.ownerName ? " from " + ctx.ownerName : "") + ": you " + ROLE_TEXT[role] + ".";
+        }
+        byId("shared-banner-copy").hidden = role !== "editor";
+        select(null);
+        renderPageStrip();
+        refreshComments();
+        describeStatus();
+      }
+
+      byId("shared-banner-exit").addEventListener("click", function () {
+        if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+        ctx.noSave = false;
+        newBlankDesign();
+      });
+      byId("shared-banner-copy").addEventListener("click", function () {
+        const user = currentUser();
+        if (!user) { Auth.openModal("login", "Log in to save a copy of this design to your account."); return; }
+        ctx.noSave = false;
+        ctx.projectId = newId("pr");
+        titleInput.value = (titleInput.value || "Design") + " (copy)";
+        ctx.shareKey = "";
+        setMode("owner");
+        ctx.dirty = true;
+        saveNow();
+      });
+
+      function openShared(data, role) {
+        ctx.noSave = true;
+        ctx.ownerName = data.ownerName || data.owner || "";
+        ctx.shareKey = data.id || "";
+        loadProject(JSON.parse(JSON.stringify(data)));
+        ctx.projectId = data.id || ctx.projectId;
+        setMode(role);
+      }
+
+      // read-only modes: block the keyboard shortcuts, paste and drops that could change the design
+      function guardKeys(e) {
+        if (!isReadOnly()) return;
+        const a = e.target;
+        if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return;
+        const k = e.key;
+        if (e.ctrlKey || e.metaKey || k === "Delete" || k === "Backspace" || k === "Enter") {
+          if (!(e.ctrlKey || e.metaKey) || /^[acdvxzy]$/i.test(k)) e.stopImmediatePropagation();
+        }
+      }
+      window.addEventListener("keydown", guardKeys, true);
+      ["paste", "drop"].forEach(function (name) {
+        window.addEventListener(name, function (e) {
+          if (!isReadOnly()) return;
+          const a = e.target;
+          if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }, true);
+      });
+
+      /* ----- comments (Commenter, Editor and owner can write; Viewer can read) ----- */
+      const cPanel = byId("comments-panel"), cList = byId("comments-list"), cText = byId("comment-text");
+      const cAuthor = byId("comment-author"), cAdd = byId("comment-add"), cNote = byId("comments-note"), cCount = byId("comments-count");
+
+      function commentsKey() { return "rear-comments:" + (ctx.shareKey || ctx.projectId); }
+      function readComments() { return Auth.readJSON(commentsKey(), []); }
+
+      function refreshComments() {
+        if (!cList) return;
+        const list = readComments();
+        cCount.textContent = list.length ? "(" + list.length + ")" : "";
+        cList.innerHTML = "";
+        if (!list.length) cList.appendChild(el("li", "comment-empty", "No comments yet."));
+        list.forEach(function (c) {
+          const li = el("li", "comment-item");
+          li.appendChild(el("strong", "", c.author + " "));
+          li.appendChild(el("span", "comment-meta", "\u00B7 page " + c.page + " \u00B7 " + timeAgo(c.at)));
+          li.appendChild(el("p", "comment-body", c.text));
+          cList.appendChild(li);
+        });
+        const canWrite = ctx.mode !== "viewer";
+        cText.disabled = !canWrite;
+        cAdd.disabled = !canWrite;
+        cAuthor.disabled = !canWrite;
+        cNote.textContent = canWrite
+          ? "Comments are saved in this browser. Use Copy comments to send them to the owner."
+          : "Viewers can read comments but cannot add them.";
+        const user = currentUser();
+        if (user && !cAuthor.dataset.touched) cAuthor.value = user.username;
+      }
+
+      cAuthor.addEventListener("input", function () { cAuthor.dataset.touched = "1"; });
+      byId("btn-comments").addEventListener("click", function () { cPanel.hidden = !cPanel.hidden; if (!cPanel.hidden) refreshComments(); });
+      byId("comments-close").addEventListener("click", function () { cPanel.hidden = true; });
+      cAdd.addEventListener("click", function () {
+        const text = cText.value.trim();
+        if (!text || ctx.mode === "viewer") return;
+        const list = readComments();
+        list.push({ id: newId("c"), author: cAuthor.value.trim() || "Guest", text: text, page: pageIndex + 1, at: Date.now() });
+        if (Auth.writeJSON(commentsKey(), list)) { cText.value = ""; refreshComments(); }
+      });
+      byId("comments-copy").addEventListener("click", function () {
+        const txt = readComments().map(function (c) { return c.author + " (page " + c.page + "): " + c.text; }).join("\n") || "No comments yet.";
+        copyText(txt, byId("comments-copy"), "Copy comments");
+      });
+
+      /* ----- share link: design + access level packed into the #hash ----- */
+      function b64urlEncode(bytes) {
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+      function b64urlDecode(str) {
+        const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+      function pipe(bytes, stream) {
+        return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+      }
+      function encodeDesign(obj) {
+        const bytes = new TextEncoder().encode(JSON.stringify(obj));
+        if (window.CompressionStream) {
+          return pipe(bytes, new CompressionStream("deflate-raw")).then(function (z) { return "z" + b64urlEncode(z); }, function () { return "p" + b64urlEncode(bytes); });
+        }
+        return Promise.resolve("p" + b64urlEncode(bytes));
+      }
+      function decodeDesign(str) {
+        const kind = str.charAt(0), raw = b64urlDecode(str.slice(1));
+        if (kind === "z") {
+          if (!window.DecompressionStream) return Promise.reject(new Error("unsupported"));
+          return pipe(raw, new DecompressionStream("deflate-raw")).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
+        }
+        return Promise.resolve(JSON.parse(new TextDecoder().decode(raw)));
+      }
+
+      const SHARE_RE = /^#share=(viewer|commenter|editor)\.([zp][A-Za-z0-9_-]+)$/;
+      let encodedCache = "";
+
+      function baseUrl() { return location.href.split("#")[0].split("?")[0]; }
+
+      const shareModal = byId("share-modal"), linkInput = byId("share-link"), linkRole = byId("link-role");
+      const linkNote = byId("link-note"), copyBtn = byId("copy-link-btn");
+
+      function refreshLink() {
+        linkInput.value = "Building link\u2026";
+        copyBtn.disabled = true;
+        const data = collectProject(true);
+        data.ownerName = (currentUser() && currentUser().username) || ctx.ownerName || "Guest";
+        encodeDesign(data).then(function (code) {
+          encodedCache = code;
+          linkInput.value = baseUrl() + "#share=" + linkRole.value + "." + code;
+          copyBtn.disabled = false;
+          linkNote.textContent = linkInput.value.length > 60000
+            ? "This link is very long because of large images. Some apps may cut it off. Smaller images make shorter links."
+            : "Anyone with this link " + ROLE_TEXT[linkRole.value] + ". The design is stored inside the link itself.";
+        });
+      }
+
+      function copyText(text, button, resetLabel) {
+        function ok() { button.textContent = "Copied!"; setTimeout(function () { button.textContent = resetLabel; }, 1600); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(ok, fallback);
+        } else fallback();
+        function fallback() {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); ok(); } catch (e) { button.textContent = "Press Ctrl+C"; }
+          ta.remove();
+        }
+      }
+
+      /* invitations: remembered on this device, shown to that person under Projects > Shared with you */
+      const inviteForm = byId("invite-form"), inviteInput = byId("invite-input"), inviteRole = byId("invite-role");
+      const inviteMsg = byId("invite-msg"), inviteList = byId("invite-list");
+
+      function readShares() { return Auth.readJSON("rear-shares", []); }
+      function sharesOfProject() { return readShares().filter(function (s) { return s.pid === ctx.projectId; }); }
+
+      function renderInvites() {
+        inviteList.innerHTML = "";
+        sharesOfProject().forEach(function (s) {
+          const li = el("li", "invite-item");
+          li.appendChild(el("span", "invite-name", s.invitee));
+          const sel = el("select", "invite-role-pick");
+          ["viewer", "commenter", "editor"].forEach(function (r) {
+            const o = el("option", "", r.charAt(0).toUpperCase() + r.slice(1));
+            o.value = r;
+            o.selected = r === s.role;
+            sel.appendChild(o);
+          });
+          sel.setAttribute("aria-label", "Role for " + s.invitee);
+          sel.addEventListener("change", function () {
+            const all = readShares();
+            all.forEach(function (x) { if (x.pid === s.pid && x.invitee === s.invitee) x.role = sel.value; });
+            Auth.writeJSON("rear-shares", all);
+          });
+          const rm = el("button", "invite-remove", "\u00D7");
+          rm.type = "button";
+          rm.setAttribute("aria-label", "Remove " + s.invitee);
+          rm.addEventListener("click", function () {
+            Auth.writeJSON("rear-shares", readShares().filter(function (x) { return !(x.pid === s.pid && x.invitee === s.invitee); }));
+            renderInvites();
+          });
+          li.appendChild(sel);
+          li.appendChild(rm);
+          inviteList.appendChild(li);
+        });
+      }
+
+      function inviteError(text) { inviteMsg.textContent = text; inviteMsg.dataset.kind = "error"; inviteMsg.hidden = false; }
+
+      inviteForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        inviteMsg.hidden = true;
+        const who = inviteInput.value.trim();
+        const user = currentUser();
+        if (!who) { inviteError("Type an email or username to invite."); return; }
+        if (who.indexOf("@") !== -1 && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(who)) { inviteError("That email does not look right."); return; }
+        if (!user) { Auth.openModal("login", "Log in to invite people by name. You can still copy the share link."); return; }
+        if (who.toLowerCase() === user.email.toLowerCase() || who.toLowerCase() === user.username.toLowerCase()) { inviteError("That is you. Invite someone else."); return; }
+        if (!saveNow()) { inviteError("Save your design first, then invite people."); return; }
+        const all = readShares();
+        const found = all.filter(function (s) { return s.pid === ctx.projectId && s.invitee === who.toLowerCase(); })[0];
+        if (found) found.role = inviteRole.value;
+        else all.push({ pid: ctx.projectId, owner: user.id, invitee: who.toLowerCase(), role: inviteRole.value, at: Date.now() });
+        Auth.writeJSON("rear-shares", all);
+        inviteInput.value = "";
+        renderInvites();
+        const known = Auth.allUsers().some(function (u) { return u.email.toLowerCase() === who.toLowerCase() || u.username.toLowerCase() === who.toLowerCase(); });
+        inviteMsg.textContent = known
+          ? who + " can now open it from Projects > Shared with you."
+          : who + " has no account on this device yet. Send them the link below instead.";
+        inviteMsg.dataset.kind = "ok";
+        inviteMsg.hidden = false;
+      });
+
+      function openShare() {
+        inviteMsg.hidden = true;
+        byId("share-owner-note").hidden = !isReadOnly();
+        const owner = !isReadOnly();
+        byId("invite-section").hidden = !owner;
+        const rank = { viewer: 0, commenter: 1, editor: 2, owner: 3 };
+        Array.prototype.forEach.call(linkRole.options, function (o) { o.disabled = rank[o.value] > rank[ctx.mode]; });
+        if (linkRole.selectedOptions[0] && linkRole.selectedOptions[0].disabled) linkRole.value = ctx.mode;
+        renderInvites();
+        shareModal.hidden = false;
+        refreshLink();
+      }
+      function closeShare() { shareModal.hidden = true; }
+
+      byId("btn-share").addEventListener("click", openShare);
+      byId("share-close").addEventListener("click", closeShare);
+      shareModal.addEventListener("pointerdown", function (e) { if (e.target === shareModal) closeShare(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !shareModal.hidden) closeShare(); });
+      linkRole.addEventListener("change", function () {
+        if (encodedCache) { linkInput.value = baseUrl() + "#share=" + linkRole.value + "." + encodedCache; linkNote.textContent = "Anyone with this link " + ROLE_TEXT[linkRole.value] + ". The design is stored inside the link itself."; }
+      });
+      copyBtn.addEventListener("click", function () { copyText(linkInput.value, copyBtn, "Copy Link"); });
+      linkInput.addEventListener("focus", function () { linkInput.select(); });
+      byId("share-download").addEventListener("click", function () { closeShare(); byId("btn-export").click(); });
+
+      /* ----- opening a shared link ----- */
+      function openFromHash() {
+        const m = SHARE_RE.exec(location.hash);
+        if (!m) return false;
+        decodeDesign(m[2]).then(function (data) {
+          if (!data || !Array.isArray(data.pages)) throw new Error("bad");
+          openShared(data, m[1]);
+        }).catch(function () {
+          banner.hidden = false;
+          bodyEl.classList.add("has-banner");
+          byId("shared-banner-text").textContent = "This share link looks incomplete or damaged, so the design could not be opened.";
+          byId("shared-banner-copy").hidden = true;
+        });
+        return true;
+      }
+      window.addEventListener("hashchange", openFromHash);
+
+      /* ----- Home icon: straight back to index.html, without losing work ----- */
+      const homeLink = byId("home-link");
+      const leaveModal = byId("leave-modal");
+      function goHome() { ctx.leaving = true; location.href = homeLink.getAttribute("href"); }
+      homeLink.addEventListener("click", function (e) {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // let "open in new tab" work normally
+        if (ctx.noSave || isReadOnly() || !ctx.dirty) return;                               // nothing to lose: plain link
+        e.preventDefault();
+        if (currentUser()) {
+          if (saveNow()) { goHome(); return; }
+          if (window.confirm("Your design could not be saved because browser storage is full. Leave anyway?")) goHome();
+          return;
+        }
+        leaveModal.hidden = false;
+      });
+      byId("leave-stay").addEventListener("click", function () { leaveModal.hidden = true; });
+      byId("leave-go").addEventListener("click", function () { leaveModal.hidden = true; goHome(); });
+      byId("leave-login").addEventListener("click", function () {
+        leaveModal.hidden = true;
+        Auth.openModal("login", "Log in or sign up and your design will be saved to your account.");
+      });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !leaveModal.hidden) leaveModal.hidden = true; });
+
+      /* ----- after logging out: a clean way back to the homepage ----- */
+      const logoutToast = byId("logout-toast");
+      let toastTimer = null;
+      function showLogoutToast() {
+        logoutToast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { logoutToast.hidden = true; }, 15000);
+      }
+      byId("logout-toast-stay").addEventListener("click", function () { logoutToast.hidden = true; });
+      Auth.onChange(function (user) { if (user) logoutToast.hidden = true; else if (!ctx.noSave) showLogoutToast(); });
+
+      /* =========================================================
+         PDF IMPORT (Uploads panel)
+         One PDF page becomes one slide. Each slide gets:
+           - editable TEXT lines (font, size, colour read from the PDF)
+           - editable SHAPES (solid rectangles and rules, recolourable)
+           - editable IMAGES (pictures, cropped from the page)
+           - one "Page artwork" picture with the rest (curves, circles, lines)
+         pdf.js is loaded only when you upload a PDF (lib/pdf.min.js if you
+         copied it next to the site, otherwise from cdnjs).
+         ========================================================= */
+      const PDFJS_SOURCES = [
+        { lib: "lib/pdf.min.js", worker: "lib/pdf.worker.min.js" },
+        { lib: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", worker: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" }
+      ];
+      const PDF_MAX_PAGES = 60;
+      let pdfjsPromise = null;
+      let pdfBusy = false;
+
+      function uploadsSay(msg) {
+        if (window.__rearUploads) window.__rearUploads.say(msg);
+      }
+
+      function loadPdfJs() {
+        if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+        if (pdfjsPromise) return pdfjsPromise;
+        pdfjsPromise = new Promise(function (resolve, reject) {
+          let i = 0;
+          (function next() {
+            if (i >= PDFJS_SOURCES.length) { pdfjsPromise = null; reject(new Error("pdfjs-unavailable")); return; }
+            const src = PDFJS_SOURCES[i++];
+            const s = document.createElement("script");
+            s.src = src.lib;
+            s.onload = function () {
+              if (window.pdfjsLib) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = src.worker; resolve(window.pdfjsLib); }
+              else { s.remove(); next(); }
+            };
+            s.onerror = function () { s.remove(); next(); };
+            document.head.appendChild(s);
+          })();
+        });
+        return pdfjsPromise;
+      }
+
+      function toHex(r, g, b) {
+        return "#" + [r, g, b].map(function (v) { return ("0" + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2); }).join("");
+      }
+      function colorDist(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); }
+
+      // the most common colour in a list of [r, g, b] samples
+      function modeColor(list) {
+        if (!list.length) return [255, 255, 255];
+        const counts = {};
+        let best = null, bestN = 0;
+        list.forEach(function (c) {
+          const k = (c[0] >> 3) + "," + (c[1] >> 3) + "," + (c[2] >> 3);
+          const e = counts[k] || (counts[k] = { n: 0, c: c });
+          e.n++;
+          if (e.n > bestN) { bestN = e.n; best = e.c; }
+        });
+        return best;
+      }
+
+      function fontFromPdf(realName, genericFamily) {
+        const clean = String(realName || "").replace(/^[A-Z]{6}\+/, "");
+        const flat = clean.toLowerCase().replace(/[\s_\-,]/g, "");
+        let family = null;
+        FONTS.forEach(function (f) {
+          if (family || f.brand) return;
+          const label = f.label.toLowerCase().replace(/\s/g, "");
+          if (label.length > 4 && flat.indexOf(label) !== -1) family = f.value;
+        });
+        if (!family) {
+          if (/courier|mono|consolas|menlo/.test(flat) || genericFamily === "monospace") family = "'Courier New', Courier, monospace";
+          else if (/times|georgia|garamond|palatino|cambria|serif|minion|book/.test(flat) && !/sans/.test(flat)) family = /georgia/.test(flat) ? "Georgia, 'Times New Roman', serif" : "'Times New Roman', Times, serif";
+          else if (genericFamily === "serif" && !/arial|helvet|calibri|verdana|segoe|sans/.test(flat)) family = "'Times New Roman', Times, serif";
+          else family = "Arial, Helvetica, sans-serif";
+        }
+        let weight = 400;
+        if (/black|heavy|extrabold|ultrabold/.test(flat)) weight = 800;
+        else if (/bold/.test(flat) && !/semibold|demibold/.test(flat)) weight = 700;
+        else if (/semibold|demibold|medium/.test(flat)) weight = /medium/.test(flat) && !/semi|demi/.test(flat) ? 500 : 600;
+        return { family: family, weight: weight, italic: /italic|oblique/.test(flat) };
+      }
+
+      // Turn one PDF page into one slide (page object, ready for pages[]).
+      function convertPdfPage(pdf, pageNo, meta) {
+        const lib = window.pdfjsLib;
+        let page, cv, cx, vp, W, H, cw, ch, ux, uy;
+        return pdf.getPage(pageNo).then(function (p) {
+          page = p;
+          const base = page.getViewport({ scale: 1 });
+          const S = Math.min(96 / 72, 2000 / Math.max(base.width, base.height));      // PDF points -> slide pixels
+          const q = Math.min(2, Math.max(1, 1600 / (base.width * S)));                // extra sharpness for the picture layers
+          vp = page.getViewport({ scale: S * q });
+          W = Math.round(base.width * S);
+          H = Math.round(base.height * S);
+          cw = Math.max(1, Math.round(vp.width));
+          ch = Math.max(1, Math.round(vp.height));
+          ux = W / cw; uy = H / ch;
+          cv = document.createElement("canvas");
+          cv.width = cw; cv.height = ch;
+          cx = cv.getContext("2d", { willReadFrequently: true });
+          cx.fillStyle = "#ffffff";
+          cx.fillRect(0, 0, cw, ch);
+          return page.render({ canvasContext: cx, viewport: vp }).promise;
+        }).then(function () {
+          return Promise.all([page.getTextContent(), page.getOperatorList().catch(function () { return null; })]);
+        }).then(function (res) {
+          const tc = res[0], opl = res[1];
+          let data = cx.getImageData(0, 0, cw, ch).data;
+          function px(x, y) {
+            x = Math.max(0, Math.min(cw - 1, x | 0)); y = Math.max(0, Math.min(ch - 1, y | 0));
+            const i = (y * cw + x) * 4;
+            return [data[i], data[i + 1], data[i + 2]];
+          }
+
+          /* ----- 1. text lines ----- */
+          const runs = [];
+          tc.items.forEach(function (it) {
+            if (!it.str) return;
+            const m = lib.Util.transform(vp.transform, it.transform);
+            if (Math.abs(m[1]) > 0.1 * Math.abs(m[0]) || Math.abs(m[2]) > 0.1 * Math.abs(m[3])) return;   // rotated or skewed text stays in the artwork
+            const size = Math.hypot(m[2], m[3]);
+            if (!(size >= 4)) return;
+            const style = tc.styles[it.fontName] || {};
+            runs.push({ str: it.str, x: m[4], y: m[5], size: size, w: (it.width || 0) * vp.scale, font: it.fontName, generic: style.fontFamily, asc: style.ascent || 0.85, desc: Math.abs(style.descent || 0.2) });
+          });
+          const lines = [];
+          let cur = null;
+          runs.forEach(function (r) {
+            if (cur && r.font === cur.font && Math.abs(r.y - cur.y) < 0.3 * cur.size && Math.abs(r.size - cur.size) < 0.15 * cur.size) {
+              const gap = r.x - (cur.x + cur.w);
+              if (gap > -0.5 * cur.size && gap < 2.5 * cur.size) {
+                if (gap > 0.18 * cur.size && !/\s$/.test(cur.str) && !/^\s/.test(r.str)) cur.str += " ";
+                cur.str += r.str;
+                cur.w = r.x + r.w - cur.x;
+                return;
+              }
+            }
+            cur = { str: r.str, x: r.x, y: r.y, size: r.size, w: r.w, font: r.font, generic: r.generic, asc: r.asc, desc: r.desc };
+            lines.push(cur);
+          });
+          const textLines = lines.filter(function (l) { return /\S/.test(l.str); });
+
+          textLines.forEach(function (l) {
+            l.x0 = Math.floor(l.x - 1); l.x1 = Math.ceil(l.x + l.w + 1);
+            l.y0 = Math.floor(l.y - l.asc * l.size); l.y1 = Math.ceil(l.y + l.desc * l.size);
+            const ring = [];
+            for (let x = l.x0; x <= l.x1; x += 3) { ring.push(px(x, l.y0 - 2)); ring.push(px(x, l.y1 + 2)); }
+            for (let y = l.y0; y <= l.y1; y += 3) { ring.push(px(l.x0 - 2, y)); ring.push(px(l.x1 + 2, y)); }
+            l.bg = modeColor(ring);
+            let max = 0;
+            const stepX = Math.max(1, Math.floor((l.x1 - l.x0) / 80)), stepY = Math.max(1, Math.floor((l.y1 - l.y0) / 20));
+            for (let y = l.y0; y <= l.y1; y += stepY) for (let x = l.x0; x <= l.x1; x += stepX) max = Math.max(max, colorDist(px(x, y), l.bg));
+            if (max < 60) { l.color = (l.bg[0] + l.bg[1] + l.bg[2]) / 3 > 128 ? "#111111" : "#ffffff"; return; }
+            let sr = 0, sg = 0, sb = 0, n = 0;
+            for (let y = l.y0; y <= l.y1; y += stepY) for (let x = l.x0; x <= l.x1; x += stepX) {
+              const c = px(x, y);
+              if (colorDist(c, l.bg) >= max * 0.8) { sr += c[0]; sg += c[1]; sb += c[2]; n++; }
+            }
+            l.color = toHex(sr / n, sg / n, sb / n);
+          });
+          // wipe the text out of the picture layers, so it is not drawn twice
+          textLines.forEach(function (l) {
+            cx.fillStyle = toHex(l.bg[0], l.bg[1], l.bg[2]);
+            cx.fillRect(l.x0, l.y0, l.x1 - l.x0 + 1, l.y1 - l.y0 + 1);
+          });
+          data = cx.getImageData(0, 0, cw, ch).data;
+
+          const edge = [];
+          for (let x = 0; x < cw; x += 6) { edge.push(px(x, 1)); edge.push(px(x, ch - 2)); }
+          for (let y = 0; y < ch; y += 6) { edge.push(px(1, y)); edge.push(px(cw - 2, y)); }
+          const pageBg = modeColor(edge);
+
+          /* ----- 2. rectangles and pictures from the drawing instructions ----- */
+          const found = [];
+          if (opl && lib.OPS) {
+            const OPS = lib.OPS, mul = lib.Util.transform;
+            let ctm = vp.transform.slice(), pending = null;
+            const stack = [];
+            const axis = function () { return Math.abs(ctm[1]) < 1e-3 && Math.abs(ctm[2]) < 1e-3; };
+            const box = function (pts) {
+              let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+              pts.forEach(function (p) {
+                const X = ctm[0] * p[0] + ctm[2] * p[1] + ctm[4], Y = ctm[1] * p[0] + ctm[3] * p[1] + ctm[5];
+                a = Math.min(a, X); b = Math.min(b, Y); c = Math.max(c, X); d = Math.max(d, Y);
+              });
+              return { x0: a, y0: b, x1: c, y1: d };
+            };
+            const rectOf = function (ops, args) {
+              if (!axis()) return null;
+              if (ops.length === 1 && ops[0] === OPS.rectangle) {
+                return box([[args[0], args[1]], [args[0] + args[2], args[1] + args[3]]]);
+              }
+              const pts = [];
+              let k = 0;
+              for (let i = 0; i < ops.length; i++) {
+                const o = ops[i];
+                if (o === OPS.moveTo || o === OPS.lineTo) { pts.push([args[k], args[k + 1]]); k += 2; }
+                else if (o === OPS.closePath) { /* nothing to read */ }
+                else return null;
+              }
+              if (pts.length === 5 && pts[0][0] === pts[4][0] && pts[0][1] === pts[4][1]) pts.pop();
+              if (pts.length !== 4) return null;
+              const xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+              const ok = pts.every(function (p) { return (p[0] === Math.min.apply(null, xs) || p[0] === Math.max.apply(null, xs)) && (p[1] === Math.min.apply(null, ys) || p[1] === Math.max.apply(null, ys)); });
+              return ok ? box(pts) : null;
+            };
+            for (let i = 0; i < opl.fnArray.length; i++) {
+              const fn = opl.fnArray[i], a = opl.argsArray[i];
+              if (fn === OPS.save) stack.push(ctm.slice());
+              else if (fn === OPS.restore) { if (stack.length) ctm = stack.pop(); }
+              else if (fn === OPS.transform) ctm = mul(ctm, a);
+              else if (fn === OPS.paintFormXObjectBegin) { stack.push(ctm.slice()); if (a && a[0]) ctm = mul(ctm, a[0]); }
+              else if (fn === OPS.paintFormXObjectEnd) { if (stack.length) ctm = stack.pop(); }
+              else if (fn === OPS.constructPath) pending = rectOf(a[0], a[1]);
+              else if (fn === OPS.fill || fn === OPS.eoFill || fn === OPS.fillStroke || fn === OPS.eoFillStroke || fn === OPS.closeFillStroke || fn === OPS.closeEOFillStroke) {
+                if (pending) found.push(Object.assign({ kind: "rect" }, pending));
+                pending = null;
+              }
+              else if (fn === OPS.stroke || fn === OPS.closeStroke || fn === OPS.endPath || fn === OPS.clip || fn === OPS.eoClip) pending = null;
+              else if ((fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject || fn === OPS.paintImageMaskXObject) && axis()) {
+                found.push(Object.assign({ kind: "image" }, box([[0, 0], [1, 1]])));
+              }
+            }
+          }
+
+          const shapes = [];
+          const seen = {};
+          found.slice(0, 400).forEach(function (f) {
+            const x0 = Math.max(0, Math.round(f.x0)), y0 = Math.max(0, Math.round(f.y0));
+            const x1 = Math.min(cw, Math.round(f.x1)), y1 = Math.min(ch, Math.round(f.y1));
+            const w = x1 - x0, h = y1 - y0;
+            if (w < 1 || h < 1) return;
+            if (w >= cw * 0.95 && h >= ch * 0.95) return;                    // the page background itself
+            const key = f.kind + x0 + "," + y0 + "," + x1 + "," + y1;
+            if (seen[key]) return;
+            seen[key] = true;
+            if (f.kind === "rect") {
+              const inset = Math.min(2, Math.floor(Math.min(w, h) / 3));
+              const cols = [];
+              for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+                cols.push(px(x0 + inset + (w - 1 - 2 * inset) * i / 5, y0 + inset + (h - 1 - 2 * inset) * j / 5));
+              }
+              const mean = [0, 1, 2].map(function (k) { return cols.reduce(function (s, c) { return s + c[k]; }, 0) / cols.length; });
+              if (cols.some(function (c) { return colorDist(c, mean) > 30; })) return;      // not one flat colour: leave it in the artwork
+              if (colorDist(mean, pageBg) < 12) return;                                     // same as the page, nothing to see
+              shapes.push({ kind: "rect", x0: x0, y0: y0, w: w, h: h, fill: toHex(mean[0], mean[1], mean[2]) });
+            } else if (w >= 20 && h >= 20) {
+              const c = document.createElement("canvas");
+              c.width = w; c.height = h;
+              c.getContext("2d").drawImage(cv, x0, y0, w, h, 0, 0, w, h);
+              let url;
+              try { url = w * h < 250000 ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.88); } catch (e) { return; }
+              shapes.push({ kind: "image", x0: x0, y0: y0, w: w, h: h, url: url });
+            }
+          });
+
+          // what the shapes and pictures cover is removed from the artwork layer
+          shapes.forEach(function (s) {
+            cx.fillStyle = toHex(pageBg[0], pageBg[1], pageBg[2]);
+            cx.fillRect(s.x0, s.y0, s.w, s.h);
+          });
+          data = cx.getImageData(0, 0, cw, ch).data;
+          let busy = 0, total = 0;
+          for (let i = 0; i < data.length; i += 16) {
+            total++;
+            if (colorDist([data[i], data[i + 1], data[i + 2]], pageBg) > 24) busy++;
+          }
+
+          /* ----- 3. build the slide ----- */
+          const holder = document.createElementNS(SVG_NS, "svg");
+          if (busy / total > 0.0008) {
+            let art;
+            try { art = busy / total > 0.35 ? cv.toDataURL("image/jpeg", 0.9) : cv.toDataURL("image/png"); } catch (e) { art = ""; }
+            if (art) holder.appendChild(svgEl("image", { href: art, x: 0, y: 0, width: W, height: H, preserveAspectRatio: "none", class: "canvas-item", "data-pdf": "artwork" }));
+          }
+          shapes.forEach(function (s) {
+            const a = { x: +(s.x0 * ux).toFixed(2), y: +(s.y0 * uy).toFixed(2), width: +(s.w * ux).toFixed(2), height: +(s.h * uy).toFixed(2), class: "canvas-item" };
+            if (s.kind === "rect") holder.appendChild(svgEl("rect", Object.assign(a, { fill: s.fill, "data-pdf": "shape" })));
+            else holder.appendChild(svgEl("image", Object.assign(a, { href: s.url, preserveAspectRatio: "none", "data-pdf": "image" })));
+          });
+          textLines.forEach(function (l) {
+            const f = fontFromPdf(realFontName(page, l.font), l.generic);
+            const t = svgEl("text", {
+              x: +(l.x * ux).toFixed(2), y: +(l.y * uy).toFixed(2), class: "canvas-item", "data-pdf": "text",
+              "font-size": +(l.size * uy).toFixed(2), "font-weight": f.weight, fill: l.color,
+              "font-family": f.family, "text-anchor": "start"
+            });
+            if (f.italic) t.setAttribute("font-style", "italic");
+            t.style.whiteSpace = "pre";
+            t.textContent = l.str.replace(/\s+$/, "");
+            holder.appendChild(t);
+          });
+
+          const slide = makeBlankPage({ width: W, height: H, name: "PDF page " + pageNo });
+          slide.bg = { mode: "solid", color: toHex(pageBg[0], pageBg[1], pageBg[2]), color2: "#2f7bff", direction: "diagonal" };
+          slide.items = Array.prototype.map.call(holder.children, function (n) { return n.outerHTML; }).join("");
+          slide.pdfId = meta.id;
+          slide.pdfName = meta.name;
+          slide.pdfPage = pageNo;
+          slide.textCount = textLines.length;
+          page.cleanup();
+          return slide;
+        });
+      }
+
+      function realFontName(page, id) {
+        try { if (page.commonObjs.has(id)) return page.commonObjs.get(id).name; } catch (e) { /* not loaded */ }
+        return id;
+      }
+
+      function importPdfFile(file, entry) {
+        if (isReadOnly()) { uploadsSay("This shared design is view-only, so PDFs cannot be added."); return; }
+        if (pdfBusy) { uploadsSay("Another PDF is still importing. Please wait a moment."); return; }
+        pdfBusy = true;
+        uploadsSay("Reading " + file.name + "\u2026");
+        let imported = [];
+        file.arrayBuffer().then(function (buf) {
+          return loadPdfJs().then(function (lib) { return lib.getDocument({ data: new Uint8Array(buf) }).promise; });
+        }).then(function (pdf) {
+          const n = pdf.numPages;
+          if (n > PDF_MAX_PAGES) throw new Error("too-many:" + n);
+          const meta = { id: newId("pdf"), name: file.name };
+          let chain = Promise.resolve();
+          for (let i = 1; i <= n; i++) {
+            chain = chain.then(function () {
+              uploadsSay("Importing " + file.name + ": page " + i + " of " + n + "\u2026");
+              return convertPdfPage(pdf, i, meta).then(function (slide) { imported.push(slide); });
+            });
+          }
+          return chain.then(function () { return { meta: meta, n: n }; });
+        }).then(function (done) {
+          adoptPdfPages(imported, file.name);
+          const withText = imported.filter(function (p) { return p.textCount > 0; }).length;
+          const cover = imported[0].thumb || makeThumb(imported[0]);
+          if (entry) { entry.pdf.id = done.meta.id; entry.pdf.pages = done.n; entry.thumb = cover; entry.file = file; if (window.__rearUploads) window.__rearUploads.refresh(); }
+          else if (window.__rearUploads) {
+            window.__rearUploads.addItem({ kind: "files", name: file.name, ext: "pdf", tags: file.name + " pdf document slides pages", pdf: { id: done.meta.id, pages: done.n }, thumb: cover, file: file });
+          }
+          uploadsSay(done.n + (done.n === 1 ? " slide" : " slides") + " created from " + file.name + "." +
+            (withText < done.n ? " " + (done.n - withText) + " page(s) had no selectable text (scanned pages stay as pictures)." : ""));
+        }).catch(function (err) {
+          const name = err && err.name, msg = String(err && err.message || "");
+          if (msg === "pdfjs-unavailable") uploadsSay("The PDF reader could not be loaded. Connect to the internet once, or put pdf.min.js and pdf.worker.min.js in a lib folder next to the site.");
+          else if (name === "PasswordException") uploadsSay(file.name + " is password protected, so it cannot be imported.");
+          else if (name === "InvalidPDFException") uploadsSay(file.name + " is not a valid PDF file.");
+          else if (msg.indexOf("too-many:") === 0) uploadsSay("That PDF has " + msg.slice(9) + " pages. The limit is " + PDF_MAX_PAGES + " pages per import.");
+          else { uploadsSay("Could not import " + file.name + "."); if (window.console) console.error("PDF import failed:", err); }
+        }).then(function () { pdfBusy = false; });
+      }
+
+      // new slides join the deck; a brand-new empty deck is replaced so the count is exactly the PDF's page count
+      function adoptPdfPages(list, fileName) {
+        snapshotCurrent();
+        const only = pages[0];
+        const emptyDeck = pages.length === 1 && !only.items && only.bg.color.toLowerCase() === "#ffffff" && only.pat.type === "none";
+        let first;
+        if (emptyDeck) { pages = list; first = 0; }
+        else { first = pages.length; pages = pages.concat(list); }
+        if (!titleInput.value || /^Untitled design/i.test(titleInput.value)) titleInput.value = fileName.replace(/\.pdf$/i, "");
+        pageIndex = first;
+        loadPage(pages[pageIndex]);
+        pages.forEach(function (p) { if (!p.thumb) makeThumb(p); });
+        renderPageStrip();
+        markDirty();
+      }
+
+      // saved designs remember where their slides came from, so the Uploads list can show them again
+      function restorePdfEntries() {
+        if (!window.__rearUploads) return;
+        const seenIds = {};
+        pages.forEach(function (p) {
+          if (!p.pdfId || seenIds[p.pdfId]) return;
+          seenIds[p.pdfId] = { name: p.pdfName || "PDF", count: 0, first: p };
+        });
+        pages.forEach(function (p) { if (p.pdfId) seenIds[p.pdfId].count++; });
+        Object.keys(seenIds).forEach(function (id) {
+          if (window.__rearUploads.hasPdf(id)) return;
+          const info = seenIds[id];
+          window.__rearUploads.addItem({ kind: "files", name: info.name, ext: "pdf", tags: info.name + " pdf document slides pages", pdf: { id: id, pages: info.count }, thumb: info.first.thumb || makeThumb(info.first) });
+        });
+      }
+
+      window.addEventListener("rear-import-pdf", function (e) { importPdfFile(e.detail.file, null); });
+      window.addEventListener("rear-open-pdf", function (e) {
+        const entry = e.detail;
+        const idx = pages.findIndex(function (p) { return p.pdfId === entry.pdf.id; });
+        if (idx >= 0) { goToPage(idx); uploadsSay("Showing " + entry.name + " (slide " + (idx + 1) + ")."); }
+        else if (entry.file) importPdfFile(entry.file, entry);
+        else uploadsSay("Those slides are no longer in this design. Upload the PDF again to re-import it.");
+      });
+
+      /* ----- start-up ----- */
+      pages = [makeBlankPage()];
+      pages[0].filters = "";
+      ctx.projectId = newId("pr");
+      snapshotCurrent();
+      makeThumb(pages[0]);
+      renderPageStrip();
+      setClean();
+      renderSaved();
+      refreshComments();
+      if (!openFromHash() && new URLSearchParams(location.search).get("panel") === "projects") {
+        const tab = document.querySelector('.top-tab[data-rail="projects"]');
+        if (tab) tab.click();
       }
 
       // Notes & Timer
@@ -5243,16 +6930,36 @@
       const zoomInBtn = document.getElementById("zoom-in-btn");
       const zoomOutBtn = document.getElementById("zoom-out-btn");
 
-      function setZoom(pct) {
-        const clamped = Math.max(25, Math.min(150, pct));
-        if (zoomSlider) zoomSlider.value = clamped;
-        if (zoomWrap) zoomWrap.style.transform = "scale(" + (clamped / 100) + ")";
-        if (zoomReadout) zoomReadout.textContent = clamped + "%";
+      let zoomPct = 100;
+      function applyZoomLayout() {
+        if (!zoomWrap) return;
+        const k = zoomPct / 100;
+        zoomWrap.style.transform = "scale(" + k + ")";
+        // a transform does not change the layout box, so grow/shrink the margins to match
+        // (otherwise a zoomed-in canvas is cut off and cannot be scrolled to)
+        const mx = (zoomWrap.offsetWidth * (k - 1)) / 2, my = (zoomWrap.offsetHeight * (k - 1)) / 2;
+        zoomWrap.style.margin = my + "px " + mx + "px";
       }
+      function setZoom(pct) {
+        const clamped = Math.max(25, Math.min(150, Math.round(pct)));
+        zoomPct = clamped;
+        if (zoomSlider) zoomSlider.value = clamped;
+        if (zoomReadout) zoomReadout.textContent = clamped + "%";
+        applyZoomLayout();
+      }
+      if (window.ResizeObserver && zoomWrap) new ResizeObserver(applyZoomLayout).observe(zoomWrap);
+      window.addEventListener("resize", applyZoomLayout);
+      // Ctrl/Cmd + mouse wheel zooms too
+      const stageEl = document.querySelector(".stage-scroll");
+      if (stageEl) stageEl.addEventListener("wheel", function (e) {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        setZoom(zoomPct + (e.deltaY < 0 ? 10 : -10));
+      }, { passive: false });
 
       zoomSlider?.addEventListener("input", function () { setZoom(Number(zoomSlider.value)); });
-      zoomInBtn?.addEventListener("click", function () { setZoom((zoomSlider ? Number(zoomSlider.value) : 100) + 10); });
-      zoomOutBtn?.addEventListener("click", function () { setZoom((zoomSlider ? Number(zoomSlider.value) : 100) - 10); });
+      zoomInBtn?.addEventListener("click", function () { setZoom(zoomPct + 10); });
+      zoomOutBtn?.addEventListener("click", function () { setZoom(zoomPct - 10); });
     }
   }
 
@@ -5444,10 +7151,399 @@
 
 
   /* =======================================================
+     3. ACCOUNTS: Sign Up / Log In / Log Out (saved in localStorage)
+     Works on every page. The studio talks to it through window.REARAuth.
+     Passwords are never stored as plain text: each one is salted and hashed
+     (PBKDF2 when the browser allows it). This is a local, offline account:
+     it lives only in this browser, so there is no "forgot password".
+     ======================================================= */
+  const USERS_KEY = "rear-users";
+  const SESSION_KEY = "rear-session";
+
+  const REARAuth = (function () {
+    const listeners = [];
+    let beforeLogOut = null;
+
+    function readJSON(key, fallback) {
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
+    }
+    function writeJSON(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+    }
+
+    /* ----- hashing ----- */
+    const SHA_H = [], SHA_K = [];
+    (function () {
+      let n = 2, count = 0;
+      function isPrime(x) { for (let i = 2; i * i <= x; i++) if (x % i === 0) return false; return true; }
+      while (count < 64) {
+        if (isPrime(n)) {
+          if (count < 8) SHA_H[count] = (Math.pow(n, 0.5) % 1 * 4294967296) | 0;
+          SHA_K[count] = (Math.pow(n, 1 / 3) % 1 * 4294967296) | 0;
+          count++;
+        }
+        n++;
+      }
+    })();
+
+    // small pure-JS SHA-256, only used when the browser has no crypto.subtle (for example plain http on a network)
+    function sha256Hex(str) {
+      const s = unescape(encodeURIComponent(str)), bytes = [];
+      for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i));
+      const bitLen = bytes.length * 8;
+      bytes.push(0x80);
+      while (bytes.length % 64 !== 56) bytes.push(0);
+      const hi = Math.floor(bitLen / 4294967296), lo = bitLen >>> 0;
+      bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255,
+                 (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+      const h = SHA_H.slice(), w = new Array(64);
+      for (let i = 0; i < bytes.length; i += 64) {
+        for (let t = 0; t < 16; t++) {
+          w[t] = (bytes[i + t * 4] << 24) | (bytes[i + t * 4 + 1] << 16) | (bytes[i + t * 4 + 2] << 8) | bytes[i + t * 4 + 3];
+        }
+        for (let t = 16; t < 64; t++) {
+          const a = w[t - 15], b = w[t - 2];
+          const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);
+          const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
+          w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+        }
+        let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+        for (let t = 0; t < 64; t++) {
+          const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+          const ch = (e & f) ^ (~e & g);
+          const t1 = (hh + S1 + ch + SHA_K[t] + w[t]) | 0;
+          const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) | 0;
+          hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+        }
+        h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
+        h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+      }
+      return h.map(function (x) { return ("00000000" + (x >>> 0).toString(16)).slice(-8); }).join("");
+    }
+
+    function toHex(buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    }
+
+    function randomSalt() {
+      const a = new Uint8Array(16);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+      else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+      return toHex(a);
+    }
+
+    function canPbkdf2() { return !!(window.crypto && crypto.subtle && window.TextEncoder); }
+
+    function hashPassword(password, salt, algo) {
+      if (algo === "pbkdf2") {
+        if (!canPbkdf2()) return Promise.reject(new Error("no-crypto"));
+        const enc = new TextEncoder();
+        return crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]).then(function (key) {
+          return crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 120000, hash: "SHA-256" }, key, 256);
+        }).then(toHex);
+      }
+      let out = salt + ":" + password;
+      for (let i = 0; i < 2000; i++) out = sha256Hex(out + salt);
+      return Promise.resolve(out);
+    }
+
+    /* ----- users ----- */
+    function users() { return readJSON(USERS_KEY, []); }
+    function norm(s) { return String(s || "").trim().toLowerCase(); }
+    function findUser(identifier) {
+      const q = norm(identifier);
+      if (!q) return null;
+      return users().filter(function (u) { return norm(u.email) === q || norm(u.username) === q; })[0] || null;
+    }
+    function publicUser(u) { return u ? { id: u.id, username: u.username, email: u.email } : null; }
+    function current() {
+      const s = readJSON(SESSION_KEY, null);
+      if (!s || !s.userId) return null;
+      return publicUser(users().filter(function (u) { return u.id === s.userId; })[0]);
+    }
+    function emit() { const u = current(); listeners.forEach(function (fn) { try { fn(u); } catch (e) {} }); }
+
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const NAME_RE = /^[A-Za-z0-9_.\- ]{3,20}$/;
+
+    function signUp(data) {
+      const username = String(data.username || "").trim();
+      const email = String(data.email || "").trim();
+      const password = String(data.password || "");
+      if (!NAME_RE.test(username)) return Promise.resolve({ ok: false, field: "username", error: "Username must be 3 to 20 characters: letters, numbers, spaces, dots, dashes or underscores." });
+      if (!EMAIL_RE.test(email)) return Promise.resolve({ ok: false, field: "email", error: "Enter a valid email address, like name@example.com." });
+      if (password.length < 6) return Promise.resolve({ ok: false, field: "password", error: "Your password needs at least 6 characters." });
+      if (findUser(email)) return Promise.resolve({ ok: false, field: "email", error: "An account with that email already exists. Try logging in." });
+      if (findUser(username)) return Promise.resolve({ ok: false, field: "username", error: "That username is taken. Pick another one." });
+
+      const algo = canPbkdf2() ? "pbkdf2" : "sha256js";
+      const salt = randomSalt();
+      return hashPassword(password, salt, algo).then(function (hash) {
+        const user = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                       username: username, email: email, salt: salt, algo: algo, hash: hash, created: Date.now() };
+        const list = users();
+        list.push(user);
+        if (!writeJSON(USERS_KEY, list)) return { ok: false, field: "", error: "Your browser could not save the account (storage is full or blocked)." };
+        writeJSON(SESSION_KEY, { userId: user.id });
+        emit();
+        return { ok: true, user: publicUser(user) };
+      }, function () {
+        return { ok: false, field: "", error: "Your browser could not secure the password. Try another browser." };
+      });
+    }
+
+    function logIn(identifier, password) {
+      if (!String(identifier || "").trim()) return Promise.resolve({ ok: false, field: "identifier", error: "Enter your email or username." });
+      if (!password) return Promise.resolve({ ok: false, field: "password", error: "Enter your password." });
+      const user = findUser(identifier);
+      if (!user) return Promise.resolve({ ok: false, field: "identifier", error: "No account found with that email or username." });
+      return hashPassword(password, user.salt, user.algo).then(function (hash) {
+        if (hash !== user.hash) return { ok: false, field: "password", error: "Wrong password. Please try again." };
+        writeJSON(SESSION_KEY, { userId: user.id });
+        emit();
+        return { ok: true, user: publicUser(user) };
+      }, function () {
+        return { ok: false, field: "", error: "This browser cannot check that password right now." };
+      });
+    }
+
+    function logOut() {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      emit();
+    }
+
+    // the studio can ask "is it safe to log out?" first (unsaved work)
+    function requestLogOut() {
+      return Promise.resolve(beforeLogOut ? beforeLogOut() : true).then(function (ok) {
+        if (ok) logOut();
+        return !!ok;
+      });
+    }
+
+    /* ----- saved projects live under the account ----- */
+    function projectsKey(userId) { return "rear-projects:" + userId; }
+    function getProjects(userId) { return userId ? readJSON(projectsKey(userId), []) : []; }
+    function setProjects(userId, list) { return writeJSON(projectsKey(userId), list); }
+
+    return {
+      current: current, signUp: signUp, logIn: logIn, logOut: logOut, requestLogOut: requestLogOut,
+      onChange: function (fn) { listeners.push(fn); },
+      setBeforeLogOut: function (fn) { beforeLogOut = fn; },
+      getProjects: getProjects, setProjects: setProjects,
+      readJSON: readJSON, writeJSON: writeJSON,
+      allUsers: users, openModal: function () {}
+    };
+  })();
+  window.REARAuth = REARAuth;
+
+  function initAccount() {
+    const body = document.body;
+    const modal = document.createElement("div");
+    modal.id = "auth-modal";
+    modal.className = "modal-backdrop";
+    modal.hidden = true;
+    modal.innerHTML =
+      '<div class="modal-dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">' +
+        '<button type="button" class="tb-btn auth-close" aria-label="Close">\u00D7</button>' +
+        '<h2 id="auth-title">Your REAR Studio account</h2>' +
+        '<div class="auth-tabs" role="tablist">' +
+          '<button type="button" role="tab" class="auth-tab is-active" data-auth-tab="login" aria-selected="true">Log In</button>' +
+          '<button type="button" role="tab" class="auth-tab" data-auth-tab="signup" aria-selected="false">Sign Up</button>' +
+        '</div>' +
+        '<p id="auth-context" class="auth-context" hidden></p>' +
+        '<form id="login-form" class="auth-form" novalidate>' +
+          '<label class="auth-field">Email or username<input type="text" id="login-id" autocomplete="username"></label>' +
+          '<label class="auth-field">Password<input type="password" id="login-password" autocomplete="current-password"></label>' +
+          '<label class="auth-check"><input type="checkbox" data-show-password> Show password</label>' +
+          '<p class="form-error" id="login-error" role="alert" hidden></p>' +
+          '<button type="submit" class="btn-apply">Log In</button>' +
+          '<button type="button" class="tb-btn auth-later" data-auth-later>Maybe later</button>' +
+          '<p class="auth-switch">New here? <button type="button" class="link-btn" data-auth-tab="signup">Create an account</button></p>' +
+        '</form>' +
+        '<form id="signup-form" class="auth-form" novalidate hidden>' +
+          '<label class="auth-field">Username / nickname<input type="text" id="signup-username" autocomplete="nickname" maxlength="20"></label>' +
+          '<label class="auth-field">Email<input type="email" id="signup-email" autocomplete="email"></label>' +
+          '<label class="auth-field">Password (at least 6 characters)<input type="password" id="signup-password" autocomplete="new-password"></label>' +
+          '<label class="auth-check"><input type="checkbox" data-show-password> Show password</label>' +
+          '<p class="auth-reminder"><strong>Remember these:</strong> your username or email and your password are the only way back in. ' +
+          'The account is saved in this browser only, so there is no password reset.</p>' +
+          '<p class="form-error" id="signup-error" role="alert" hidden></p>' +
+          '<button type="submit" class="btn-apply">Create Account</button>' +
+          '<button type="button" class="tb-btn auth-later" data-auth-later>Maybe later</button>' +
+          '<p class="auth-switch">Already have an account? <button type="button" class="link-btn" data-auth-tab="login">Log in</button></p>' +
+        '</form>' +
+        '<div id="auth-welcome" class="auth-welcome" hidden>' +
+          '<h3 id="auth-welcome-title">Account created!</h3>' +
+          '<p>Please write these down so you never lose access:</p>' +
+          '<ul class="auth-welcome-list"><li>Username: <strong id="welcome-username"></strong></li><li>Email: <strong id="welcome-email"></strong></li><li>Password: the one you just typed</li></ul>' +
+          '<p class="auth-reminder">Your designs are now saved under this account in this browser. We cannot recover a forgotten password.</p>' +
+          '<button type="button" class="btn-apply" id="auth-welcome-done">Start designing</button>' +
+        '</div>' +
+      '</div>';
+    body.appendChild(modal);
+
+    const tabs = modal.querySelectorAll("[data-auth-tab]");
+    const loginForm = modal.querySelector("#login-form");
+    const signupForm = modal.querySelector("#signup-form");
+    const welcome = modal.querySelector("#auth-welcome");
+    const context = modal.querySelector("#auth-context");
+    const tabBar = modal.querySelector(".auth-tabs");
+    let lastFocus = null;
+
+    function showTab(name) {
+      modal.querySelectorAll(".auth-tab").forEach(function (t) {
+        const on = t.dataset.authTab === name;
+        t.classList.toggle("is-active", on);
+        t.setAttribute("aria-selected", String(on));
+      });
+      loginForm.hidden = name !== "login";
+      signupForm.hidden = name !== "signup";
+      welcome.hidden = true;
+      tabBar.hidden = false;
+      modal.querySelectorAll(".form-error").forEach(function (p) { p.hidden = true; });
+    }
+
+    function openModal(tab, message) {
+      lastFocus = document.activeElement;
+      showTab(tab || "login");
+      context.textContent = message || "";
+      context.hidden = !message;
+      modal.hidden = false;
+      const first = (tab === "signup" ? signupForm : loginForm).querySelector("input");
+      if (first) first.focus();
+    }
+    function closeModal() {
+      modal.hidden = true;
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    REARAuth.openModal = openModal;
+
+    tabs.forEach(function (t) { t.addEventListener("click", function () { showTab(t.dataset.authTab); }); });
+    modal.querySelector(".auth-close").addEventListener("click", closeModal);
+    modal.querySelectorAll("[data-auth-later]").forEach(function (b) { b.addEventListener("click", closeModal); });
+    modal.addEventListener("pointerdown", function (e) { if (e.target === modal) closeModal(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !modal.hidden) closeModal(); });
+    modal.querySelector("#auth-welcome-done").addEventListener("click", closeModal);
+    modal.querySelectorAll("[data-show-password]").forEach(function (box) {
+      box.addEventListener("change", function () {
+        const form = box.closest("form");
+        form.querySelectorAll('input[type="password"], input[data-pw]').forEach(function (i) {
+          i.type = box.checked ? "text" : "password";
+          i.dataset.pw = "1";
+        });
+      });
+    });
+
+    function fail(id, message) {
+      const p = modal.querySelector(id);
+      p.textContent = message;
+      p.hidden = false;
+    }
+
+    loginForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      loginForm.querySelector("#login-error").hidden = true;
+      const btn = loginForm.querySelector(".btn-apply");
+      btn.disabled = true;
+      REARAuth.logIn(loginForm.querySelector("#login-id").value, loginForm.querySelector("#login-password").value).then(function (res) {
+        btn.disabled = false;
+        if (!res.ok) { fail("#login-error", res.error); return; }
+        loginForm.reset();
+        closeModal();
+      });
+    });
+
+    signupForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      signupForm.querySelector("#signup-error").hidden = true;
+      const btn = signupForm.querySelector(".btn-apply");
+      btn.disabled = true;
+      REARAuth.signUp({
+        username: signupForm.querySelector("#signup-username").value,
+        email: signupForm.querySelector("#signup-email").value,
+        password: signupForm.querySelector("#signup-password").value
+      }).then(function (res) {
+        btn.disabled = false;
+        if (!res.ok) { fail("#signup-error", res.error); return; }
+        signupForm.reset();
+        signupForm.hidden = true;
+        loginForm.hidden = true;
+        tabBar.hidden = true;
+        context.hidden = true;
+        modal.querySelector("#welcome-username").textContent = res.user.username;
+        modal.querySelector("#welcome-email").textContent = res.user.email;
+        welcome.hidden = false;
+      });
+    });
+
+    /* ----- header buttons (every element with data-account-slot) ----- */
+    function renderSlots() {
+      const user = REARAuth.current();
+      document.querySelectorAll("[data-account-slot]").forEach(function (slot) {
+        slot.innerHTML = "";
+        if (!user) {
+          const b = el("button", "account-btn", "Log in / Sign up");
+          b.type = "button";
+          b.addEventListener("click", function () { openModal("login"); });
+          slot.appendChild(b);
+          return;
+        }
+        const wrap = el("div", "account-menu-wrap");
+        const b = el("button", "account-btn is-user");
+        b.type = "button";
+        b.setAttribute("aria-haspopup", "true");
+        b.setAttribute("aria-expanded", "false");
+        b.title = "Signed in as " + user.email;
+        b.appendChild(el("span", "account-avatar", user.username.charAt(0).toUpperCase()));
+        b.appendChild(el("span", "account-name", user.username));
+        const menu = el("div", "account-menu");
+        menu.hidden = true;
+        const mine = el("a", "", "My projects");
+        mine.href = "studio.html?panel=projects";
+        if (document.getElementById("canvas")) {
+          const homeItem = el("a", "", "Homepage");
+          homeItem.href = "index.html";
+          menu.appendChild(homeItem);
+        }
+        const out = el("button", "", "Log out");
+        out.type = "button";
+        out.addEventListener("click", function () { menu.hidden = true; REARAuth.requestLogOut(); });
+        menu.appendChild(mine);
+        menu.appendChild(out);
+        b.addEventListener("click", function (e) {
+          e.stopPropagation();
+          menu.hidden = !menu.hidden;
+          b.setAttribute("aria-expanded", String(!menu.hidden));
+        });
+        wrap.appendChild(b);
+        wrap.appendChild(menu);
+        slot.appendChild(wrap);
+      });
+    }
+    document.addEventListener("click", function () {
+      document.querySelectorAll(".account-menu").forEach(function (m) { m.hidden = true; });
+    });
+
+    REARAuth.onChange(renderSlots);
+    renderSlots();
+
+    /* ----- the log in frame appears first, once per visit; X or "Maybe later" continues as a guest ----- */
+    let asked = false;
+    try { asked = sessionStorage.getItem("rear-login-asked") === "1"; } catch (e) {}
+    if (!REARAuth.current() && !asked) {
+      try { sessionStorage.setItem("rear-login-asked", "1"); } catch (e) {}
+      openModal("login", "Log in or sign up to save your designs and files. You can also close this and look around \u2013 you will need an account only to save.");
+    }
+  }
+
+  /* =======================================================
      RUN THE RIGHT CODE FOR THE CURRENT PAGE
      ======================================================= */
   initTheme();
   initStars();
+  initAccount();
 
   if (document.getElementById("quick-start")) {
     initHome();

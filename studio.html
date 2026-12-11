@@ -15,10 +15,9 @@
   <!-- TOP BAR: home, menus, editor tabs, title, share -->
   <header class="studio-topbar">
     <div class="topbar-left">
-      <a href="index.html" class="top-icon-btn" title="Home" aria-label="Home">
+      <a href="index.html" id="home-link" class="top-icon-btn" title="Home" aria-label="Home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>
       </a>
-      <button type="button" class="top-text-btn" id="menu-file-btn">File</button>
       <div class="top-menu-wrap">
         <button type="button" class="top-text-btn" id="menu-resize-btn" aria-haspopup="true" aria-expanded="false" aria-controls="resize-menu">Resize</button>
         <div id="resize-menu" class="resize-menu" role="dialog" aria-label="Resize canvas" hidden>
@@ -56,7 +55,9 @@
       <button type="button" class="top-text-btn is-active" id="menu-editing-btn">Editing</button>
     </div>
 
-    <nav class="topbar-tabs" aria-label="Editor panels">
+    <div class="topbar-tabs-wrap" id="topbar-tabs-wrap">
+    <button type="button" class="tabs-arrow" id="tabs-scroll-left" aria-label="Scroll tabs left" title="Scroll left" hidden>&lsaquo;</button>
+    <nav class="topbar-tabs" id="topbar-tabs" aria-label="Editor panels">
       <button type="button" class="top-tab" data-rail="templates">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
         <span>Templates</span>
@@ -77,18 +78,35 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>
         <span>Tools</span>
       </button>
+      <button type="button" class="top-tab" data-rail="animate">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <span>Animate</span>
+      </button>
       <button type="button" class="top-tab" data-rail="projects">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         <span>Projects</span>
       </button>
     </nav>
+    <button type="button" class="tabs-arrow" id="tabs-scroll-right" aria-label="Scroll tabs right" title="Scroll right" hidden>&rsaquo;</button>
+    </div>
 
     <div class="topbar-right">
       <input type="text" id="design-title-input" class="design-title-input" value="Untitled design – Presentation" aria-label="Design title">
+      <span id="save-status" class="save-status" role="status" aria-live="polite"></span>
+      <button type="button" id="btn-save" class="top-save-btn">Save</button>
+      <div id="account-slot" class="account-slot" data-account-slot></div>
       <button type="button" id="btn-present" class="top-ghost-btn">Present</button>
-      <button type="button" id="btn-export" class="top-share-btn">Share</button>
+      <button type="button" id="btn-share" class="top-share-btn">Share</button>
+      <button type="button" id="btn-export" hidden aria-hidden="true" tabindex="-1">Export</button>
     </div>
   </header>
+
+  <!-- SHARED-LINK BANNER (shows your permission when you open someone's link) -->
+  <div id="shared-banner" class="shared-banner" role="status" hidden>
+    <span id="shared-banner-text"></span>
+    <button type="button" id="shared-banner-copy" class="tb-btn" hidden>Save a copy to my projects</button>
+    <button type="button" id="shared-banner-exit" class="tb-btn">Start my own design</button>
+  </div>
 
   <!-- WORKSPACE -->
   <div class="editor-shell">
@@ -317,6 +335,33 @@
       <!-- 5. TOOLS: the real panel is the floating dock (#tools-dock) further down -->
       <div class="drawer-view" data-drawer-view="tools" aria-hidden="true"></div>
 
+      <!-- 5b. ANIMATE PANEL: 10 slide transitions, stored per slide as slide.transition -->
+      <div class="drawer-view" data-drawer-view="animate">
+        <h2 class="anim-title">Animate</h2>
+        <p class="placeholder-note">Pick how a slide appears. It plays when you move between slides in Present mode.</p>
+
+        <div class="anim-grid" role="radiogroup" aria-label="Slide transitions">
+          <button type="button" class="anim-card is-active" role="radio" aria-checked="true"  data-anim="none"><span class="anim-card-icon" aria-hidden="true">&empty;</span>None</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="fade"><span class="anim-card-icon" aria-hidden="true">&#9680;</span>Fade In</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="slide-right"><span class="anim-card-icon" aria-hidden="true">&larr;</span>Slide from Right</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="slide-left"><span class="anim-card-icon" aria-hidden="true">&rarr;</span>Slide from Left</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="slide-up"><span class="anim-card-icon" aria-hidden="true">&uarr;</span>Slide Up</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="zoom-in"><span class="anim-card-icon" aria-hidden="true">+</span>Zoom In</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="zoom-out"><span class="anim-card-icon" aria-hidden="true">&minus;</span>Zoom Out</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="pop"><span class="anim-card-icon" aria-hidden="true">&#10022;</span>Pop / Bounce</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="flip"><span class="anim-card-icon" aria-hidden="true">&harr;</span>Flip Horizontal</button>
+          <button type="button" class="anim-card" role="radio" aria-checked="false" data-anim="wipe"><span class="anim-card-icon" aria-hidden="true">&#9636;</span>Wipe / Reveal</button>
+        </div>
+
+        <div class="anim-actions">
+          <button type="button" id="anim-preview" class="btn-apply">&#9654; Preview</button>
+          <button type="button" id="anim-apply-this" class="anim-btn-alt">Apply to This Slide</button>
+          <button type="button" id="anim-apply-all" class="anim-btn-alt">Apply to All Slides</button>
+          <button type="button" id="anim-present-btn" class="anim-btn-alt">Present</button>
+        </div>
+        <p id="anim-status" class="placeholder-note" role="status" aria-live="polite"></p>
+      </div>
+
       <!-- 6. PROJECTS PANEL -->
       <div class="drawer-view" data-drawer-view="projects">
         <div class="drawer-search-box el-search-box">
@@ -346,6 +391,19 @@
           <button type="button" id="pj-trail-back" class="pj-trail-back" aria-label="Back to all projects">&lsaquo;</button>
           <strong id="pj-trail-name"></strong>
         </div>
+
+        <p id="pj-login-note" class="placeholder-note pj-login-note">Log in to save your designs to your account. <button type="button" id="pj-login-btn" class="link-btn">Log in</button></p>
+
+        <section id="pj-saved" class="pj-section" hidden>
+          <div class="pj-head"><h2 class="pj-title">Saved to your account</h2></div>
+          <p id="pj-saved-empty" class="placeholder-note" hidden>Nothing saved yet. Your work saves automatically while you are logged in.</p>
+          <div id="pj-saved-grid" class="pj-grid"></div>
+        </section>
+
+        <section id="pj-shared" class="pj-section" hidden>
+          <div class="pj-head"><h2 class="pj-title">Shared with you</h2></div>
+          <div id="pj-shared-grid" class="pj-grid"></div>
+        </section>
 
         <section id="pj-designs" class="pj-section">
           <div class="pj-head">
@@ -409,10 +467,8 @@
           <svg id="selection-overlay" class="selection-overlay" viewBox="0 0 1080 1080" aria-hidden="true"></svg>
         </div>
 
-        <div class="page-strip">
-          <button type="button" id="page-thumb-1" class="page-thumb is-active" aria-label="Page 1">
-            <span class="page-thumb-num">1</span>
-          </button>
+        <div class="page-strip" id="page-strip" aria-label="Pages">
+          <!-- script.js draws one card per page here: live thumbnail + number badge -->
           <button type="button" id="add-page-btn" class="page-add-btn" title="Add page" aria-label="Add page">+</button>
         </div>
       </div>
@@ -422,9 +478,25 @@
         <input type="text" id="studio-notes-input" placeholder="Write quick notes for this design...">
       </div>
 
+      <aside id="comments-panel" class="comments-panel" aria-label="Comments" hidden>
+        <div class="comments-head">
+          <h2>Comments</h2>
+          <button type="button" id="comments-close" class="mini-x-btn" aria-label="Close comments">&times;</button>
+        </div>
+        <ul id="comments-list" class="comments-list"></ul>
+        <label class="auth-field">Your name<input type="text" id="comment-author" maxlength="30" value="Guest"></label>
+        <textarea id="comment-text" rows="2" placeholder="Leave a comment or note..." aria-label="Comment"></textarea>
+        <div class="comments-actions">
+          <button type="button" id="comments-copy" class="tb-btn">Copy comments</button>
+          <button type="button" id="comment-add" class="btn-apply">Add comment</button>
+        </div>
+        <p id="comments-note" class="placeholder-note"></p>
+      </aside>
+
       <footer class="stage-bottom-bar">
         <div class="bottom-left">
           <button type="button" id="toggle-notes-btn" class="bottom-btn">Notes</button>
+          <button type="button" id="btn-comments" class="bottom-btn">Comments <span id="comments-count"></span></button>
           <button type="button" id="toggle-timer-btn" class="bottom-btn">Timer <span id="studio-timer-readout">00:00</span></button>
         </div>
 
@@ -541,11 +613,100 @@
     </aside>
   </div>
 
+  <!-- SHARE & COLLABORATE MODAL -->
+  <div id="share-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-title">
+      <div class="share-head">
+        <h2 id="share-title">Share &amp; collaborate</h2>
+        <button type="button" id="share-close" class="tb-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <section id="invite-section" class="share-sec">
+        <h3>Invite people</h3>
+        <form id="invite-form" class="invite-row" novalidate>
+          <input type="text" id="invite-input" placeholder="Email or username" aria-label="Email or username to invite" autocomplete="off">
+          <select id="invite-role" aria-label="Permission">
+            <option value="viewer">Viewer</option>
+            <option value="commenter">Commenter</option>
+            <option value="editor">Editor</option>
+          </select>
+          <button type="submit" class="btn-apply">Invite</button>
+        </form>
+        <p class="role-help"><strong>Viewer</strong> can only view &middot; <strong>Commenter</strong> can view and leave comments &middot; <strong>Editor</strong> can edit slides and elements.</p>
+        <p id="invite-msg" class="form-error" role="alert" hidden></p>
+        <ul id="invite-list" class="invite-list"></ul>
+      </section>
+      <p id="share-owner-note" class="placeholder-note" hidden>Only the owner can invite people. You can still share a link at your own access level or lower.</p>
+
+      <section class="share-sec">
+        <h3>Share link</h3>
+        <label class="field-label">Anyone with the link can
+          <select id="link-role">
+            <option value="viewer">View</option>
+            <option value="commenter">Comment</option>
+            <option value="editor">Edit</option>
+          </select>
+        </label>
+        <div class="link-row">
+          <input type="text" id="share-link" readonly aria-label="Share link">
+          <button type="button" id="copy-link-btn" class="btn-apply">Copy Link</button>
+        </div>
+        <p id="link-note" class="placeholder-note"></p>
+      </section>
+
+      <section class="share-sec">
+        <h3>Download</h3>
+        <button type="button" id="share-download" class="tb-btn">Export (PDF, PPTX, DOCX, SVG, PNG)</button>
+      </section>
+    </div>
+  </div>
+
+  <!-- UNSAVED CHANGES (before Log Out) -->
+  <div id="unsaved-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="alertdialog" aria-modal="true" aria-labelledby="unsaved-title">
+      <h2 id="unsaved-title">Save your work first?</h2>
+      <p>You have changes that are not saved yet. Save them to your account before logging out so nothing is lost.</p>
+      <div class="modal-actions">
+        <button type="button" id="unsaved-cancel" class="tb-btn">Cancel</button>
+        <button type="button" id="unsaved-discard" class="tb-btn">Log out without saving</button>
+        <button type="button" id="unsaved-save" class="btn-apply">Save &amp; log out</button>
+      </div>
+    </div>
+  </div>
+
   <!-- EXPORT / SHARE MODAL -->
+  <!-- LEAVE WITHOUT SAVING -->
+  <div id="leave-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="leave-title">
+      <h2 id="leave-title">Leave without saving?</h2>
+      <p class="placeholder-note">You have edits that are not saved. Log in or sign up to keep your work and files.</p>
+      <div class="modal-actions">
+        <button type="button" id="leave-stay" class="tb-btn">Keep editing</button>
+        <button type="button" id="leave-go" class="tb-btn">Leave anyway</button>
+        <button type="button" id="leave-login" class="btn-apply">Log in to save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AFTER LOGGING OUT -->
+  <div id="logout-toast" class="logout-toast" role="status" hidden>
+    <span>You logged out. Your edits are no longer being saved.</span>
+    <a href="index.html" class="tb-btn">Go to homepage</a>
+    <button type="button" id="logout-toast-stay" class="tb-btn">Stay here</button>
+  </div>
+
   <div id="export-modal" class="modal-backdrop" hidden>
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
       <h2 id="export-modal-title">Export design</h2>
       <p id="export-warning" class="form-error" role="alert" hidden></p>
+      <fieldset class="export-formats">
+        <legend>File type <span id="export-page-count" class="export-page-count"></span></legend>
+        <label><input type="radio" name="export-format" value="png" checked> <span>PNG</span></label>
+        <label><input type="radio" name="export-format" value="pdf"> <span>PDF</span></label>
+        <label><input type="radio" name="export-format" value="pptx"> <span>PPTX</span></label>
+        <label><input type="radio" name="export-format" value="docx"> <span>DOCX</span></label>
+        <label><input type="radio" name="export-format" value="svg"> <span>SVG</span></label>
+      </fieldset>
       <div id="export-preview-wrap" class="export-preview-wrap" hidden>
         <img id="export-preview-img" alt="Preview of your design">
       </div>
@@ -594,6 +755,20 @@
     <button type="button" class="ft-btn ft-danger" data-act="delete" title="Delete (Del)" aria-label="Delete">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
     </button>
+  </div>
+
+  <!-- PRESENT MODE: full-screen slideshow (script.js fills the slide, the thumbnails and the counter) -->
+  <div id="present-overlay" class="present-overlay" role="dialog" aria-modal="true" aria-label="Presentation" hidden>
+    <div id="present-stage" class="present-stage" tabindex="-1">
+      <div id="present-slide" class="present-slide"></div>
+    </div>
+    <div id="present-bar" class="present-bar" role="toolbar" aria-label="Presentation controls">
+      <button type="button" id="present-prev" class="present-nav-btn" title="Previous slide (&larr;)" aria-label="Previous slide">&larr;</button>
+      <span id="present-indicator" class="present-indicator" role="status" aria-live="polite">Slide 1 of 1</span>
+      <button type="button" id="present-next" class="present-nav-btn" title="Next slide (&rarr; or Space)" aria-label="Next slide">&rarr;</button>
+      <div id="present-strip" class="present-strip" aria-label="Jump to a slide"></div>
+      <button type="button" id="present-exit" class="present-exit" title="Exit presentation (Esc)">Exit (Esc)</button>
+    </div>
   </div>
 
 </body>
