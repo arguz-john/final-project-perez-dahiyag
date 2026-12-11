@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;800&family=Montserrat:wght@400;600;700;800&family=Poppins:wght@400;600;700;800&family=Oswald:wght@400;600;700&family=Bebas+Neue&family=Lobster&family=Pacifico&family=Dancing+Script:wght@400;700&family=Roboto+Slab:wght@400;700;800&family=Lora:ital,wght@0,400;0,700;1,400&family=Merriweather:wght@400;700&family=Raleway:wght@400;600;700;800&family=Cinzel:wght@400;700&family=Space+Mono:wght@400;700&display=swap">
   <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body class="studio-page">
@@ -713,7 +715,7 @@
         <label><input type="radio" name="export-format" value="docx"> <span>DOCX</span></label>
         <label><input type="radio" name="export-format" value="svg"> <span>SVG</span></label>
       </fieldset>
-      <p class="placeholder-note export-format-note">PowerPoint export creates editable slide objects. An internet connection may be needed to load the export library the first time.</p>
+      <p class="placeholder-note export-format-note">PowerPoint exports editable text, shapes, tables and charts; complex artwork is embedded as crisp images. The presentation uses the first slide size, and differently sized pages are fitted without distortion. An internet connection may be needed the first time.</p>
       <div id="export-preview-wrap" class="export-preview-wrap" hidden>
         <img id="export-preview-img" alt="Preview of your design">
       </div>

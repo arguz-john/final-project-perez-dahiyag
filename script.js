@@ -2991,9 +2991,15 @@
             const out = document.createElement("canvas");
             out.width = Math.round(w * scale);
             out.height = Math.round(h * scale);
-            out.getContext("2d").drawImage(img, 0, 0, out.width, out.height);
-            URL.revokeObjectURL(url);
-            resolve(out.toDataURL("image/png"));
+            try {
+              out.getContext("2d").drawImage(img, 0, 0, out.width, out.height);
+              const data = out.toDataURL("image/png");
+              URL.revokeObjectURL(url);
+              resolve(data);
+            } catch (err) {
+              URL.revokeObjectURL(url);
+              resolve("");
+            }
           };
           img.onerror = function () { URL.revokeObjectURL(url); resolve(""); };
           img.src = url;
@@ -3109,84 +3115,250 @@
             saveBlob(doc.output("blob"), baseName() + ".pdf");
           });
         },
-        pptx: function (pages) {
-          return loadLib("pptx").then(function (Pptx) {
-            const pres = new Pptx();
-            const first = pages[0], W = first.width / 96, H = first.height / 96;
-            pres.defineLayout({ name: "REAR", width: W, height: H }); pres.layout = "REAR"; pres.title = baseName();
-            function hex(v, fallback) { const m = String(v || fallback || "#ffffff").match(/#([0-9a-f]{6})/i); return m ? m[1].toUpperCase() : "FFFFFF"; }
-            function n(v, d) { const x = parseFloat(v); return Number.isFinite(x) ? x : d; }
-            pages.forEach(function (page) {
-              const slide = pres.addSlide();
-              const parser = new DOMParser();
-              const doc = parser.parseFromString(page.svg, "image/svg+xml");
-              const root = doc.documentElement;
-              const scaleX = W / page.width, scaleY = H / page.height;
-              const bg = root.querySelector("#canvas-bg");
-              if (bg) { const fill = bg.getAttribute("fill"); if (fill && fill !== "none") slide.background = { color: hex(fill) }; }
-              function matrixFor(el, parentX, parentY) {
-                let x = n(el.getAttribute("x"), 0), y = n(el.getAttribute("y"), 0), w = n(el.getAttribute("width"), 0), h = n(el.getAttribute("height"), 0);
-                const tr = el.getAttribute("transform") || "";
-                const tm = tr.match(/translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/);
-                if (tm) { x += n(tm[1],0); y += n(tm[2],0); }
-                const sm = tr.match(/scale\(\s*([-\d.]+)(?:[ ,]+([-\d.]+))?/);
-                if (sm) { w *= Math.abs(n(sm[1],1)); h *= Math.abs(n(sm[2],n(sm[1],1))); }
-                return {x:(x+n(parentX,0))*scaleX,y:(y+n(parentY,0))*scaleY,w:w*scaleX,h:h*scaleY};
-              }
-              function addNode(el, parentX, parentY) {
-                const tag = el.tagName.toLowerCase();
-                if (tag === "defs" || tag === "metadata" || el.id === "selection-box" || el.classList.contains("selection-box")) return;
-                const tr = el.getAttribute("transform") || "";
-                const tm = tr.match(/translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/);
-                const tx = n(parentX,0) + (tm ? n(tm[1],0) : 0), ty = n(parentY,0) + (tm ? n(tm[2],0) : 0);
-                const fill = hex(el.getAttribute("fill"), "2F7BFF"), line = hex(el.getAttribute("stroke"), fill);
-                if (tag === "g" && el.getAttribute("data-shape") === "editable-chart") {
-                  const frame=el.querySelector("rect"), b=frame?matrixFor(frame,tx,ty):{x:W*0.1,y:H*0.1,w:W*0.8,h:H*0.8};
-                  const labels=JSON.parse(el.getAttribute("data-chart-labels")||"[]"), values=JSON.parse(el.getAttribute("data-chart-values")||"[]"), colors=JSON.parse(el.getAttribute("data-chart-colors")||"[\"1D5FD6\"]");
-                  const kind=el.getAttribute("data-chart-type")||"bar", chartType=kind==="line"?"line":kind==="pie"?"pie":kind==="donut"?"doughnut":"bar";
-                  slide.addChart(chartType,[{name:"Series 1",labels:labels,values:values}],{x:b.x,y:b.y,w:b.w,h:b.h,showTitle:true,title:el.getAttribute("data-chart-title")||"Chart",showLegend:false,showValue:false,chartColors:colors.map(c=>hex(c)),catAxisLabelFontSize:9,valAxisLabelFontSize:9,showCatName:false,showValAxisTitle:false,showCatAxisTitle:false});
-                  return;
-                }
-                if (tag === "g" && el.getAttribute("data-shape") === "editable-table") {
-                  const rects=Array.from(el.querySelectorAll(":scope > rect")), texts=Array.from(el.querySelectorAll(":scope > text.rear-table-cell-text"));
-                  const rows=Math.max(1,n(el.getAttribute("data-table-rows"),1)), cols=Math.max(1,n(el.getAttribute("data-table-cols"),1)), matrix=Array.from({length:rows},()=>Array(cols).fill(""));
-                  texts.forEach(t=>{const r=n(t.getAttribute("data-cell-row"),0),c=n(t.getAttribute("data-cell-col"),0);if(matrix[r]&&c>=0&&c<cols)matrix[r][c]=t.textContent||"";});
-                  if(rects.length){const b=matrixFor(rects[0],tx,ty), last=rects[rects.length-1], right=n(last.getAttribute("x"),0)+n(last.getAttribute("width"),0), bottom=n(last.getAttribute("y"),0)+n(last.getAttribute("height"),0);b.w=(right-n(rects[0].getAttribute("x"),0))*scaleX;b.h=(bottom-n(rects[0].getAttribute("y"),0))*scaleY;}
-                  const firstRect=rects[0], b=firstRect?{x:n(firstRect.getAttribute("x"),0)*scaleX+tx*scaleX,y:n(firstRect.getAttribute("y"),0)*scaleY+ty*scaleY,w:rects.reduce((m,r)=>Math.max(m,n(r.getAttribute("x"),0)+n(r.getAttribute("width"),0)),0)*scaleX-n(firstRect.getAttribute("x"),0)*scaleX,h:rects.reduce((m,r)=>Math.max(m,n(r.getAttribute("y"),0)+n(r.getAttribute("height"),0)),0)*scaleY-n(firstRect.getAttribute("y"),0)*scaleY}: {x:0,y:0,w:1,h:1};
-                  const borderMode=el.getAttribute("data-border-mode")||"all";
-                  slide.addTable(matrix,{x:b.x,y:b.y,w:b.w,h:b.h,border:borderMode==="none"?{pt:0,color:"FFFFFF"}:{pt:0.7,color:hex(el.getAttribute("data-border-color"),"1D5FD6")},fontFace:"Arial",fontSize:10,margin:0.04,fill:hex(el.getAttribute("data-cell-fill"),"FFFFFF"),color:"0B2A5B"});
-                  return;
-                }
-                const lineW = Math.max(0.5, n(el.getAttribute("stroke-width"), 1) / 96);
-                if (tag === "text") {
-                  const x = (n(el.getAttribute("x"),0)+tx)*scaleX, y=(n(el.getAttribute("y"),0)+ty)*scaleY;
-                  const fs=n(el.getAttribute("font-size"),32)/96;
-                  const anchor=el.getAttribute("text-anchor");
-                  slide.addText(el.textContent || "", {x,y:y-fs,w:Math.max(0.35,(page.width-x/scaleX)*scaleX),h:Math.max(0.25,fs*1.5),fontFace:(el.getAttribute("font-family")||"Arial").split(",")[0].replace(/[\"']/g,""),fontSize:Math.max(6,fs*72),color:hex(el.getAttribute("fill"),"0B2A5B"),bold:n(el.getAttribute("font-weight"),400)>=600,italic:el.getAttribute("font-style")==="italic",align:anchor==="middle"?"center":anchor==="end"?"right":"left",margin:0,breakLine:false});
-                  return;
-                }
-                if (tag === "image") {
-                  const href=el.getAttribute("href")||el.getAttributeNS("http://www.w3.org/1999/xlink","href");
-                  if (href && /^data:image\/(png|jpeg|jpg|gif)/i.test(href)) { const b=matrixFor(el); slide.addImage({data:href,x:b.x,y:b.y,w:b.w,h:b.h}); }
-                  else if (href) { const b=matrixFor(el); slide.addText("Image (external source)",{x:b.x,y:b.y,w:b.w,h:0.25,fontSize:8,color:"64748B"}); }
-                  return;
-                }
-                if (["rect","circle","ellipse","polygon","line"].indexOf(tag)>=0) {
-                  let x,y,w,h,shape=Pptx.ShapeType.rect;
-                  if(tag==="rect"){const b=matrixFor(el, parentX, parentY);x=b.x;y=b.y;w=b.w;h=b.h;}
-                  else if(tag==="circle"||tag==="ellipse"){const cx=n(el.getAttribute("cx"),0)+tx,cy=n(el.getAttribute("cy"),0)+ty,rx=n(el.getAttribute(tag==="circle"?"r":"rx"),0),ry=n(el.getAttribute(tag==="circle"?"r":"ry"),0);x=(cx-rx)*scaleX;y=(cy-ry)*scaleY;w=rx*2*scaleX;h=ry*2*scaleY;shape=Pptx.ShapeType.ellipse;}
-                  else if(tag==="line"){const x1=n(el.getAttribute("x1"),0)+tx,y1=n(el.getAttribute("y1"),0)+ty,x2=n(el.getAttribute("x2"),0)+tx,y2=n(el.getAttribute("y2"),0)+ty;slide.addShape(Pptx.ShapeType.line,{x:x1*scaleX,y:y1*scaleY,w:(x2-x1)*scaleX,h:(y2-y1)*scaleY,line:{color:line,width:lineW*72}});return;}
-                  else { const pts=(el.getAttribute("points")||"").trim().split(/[ ,]+/).map(Number); if(pts.length>=4){const xs=[],ys=[];for(let i=0;i<pts.length;i+=2){xs.push(pts[i]);ys.push(pts[i+1]);}x=(Math.min(...xs)+tx)*scaleX;y=(Math.min(...ys)+ty)*scaleY;w=(Math.max(...xs)-Math.min(...xs))*scaleX;h=(Math.max(...ys)-Math.min(...ys))*scaleY;const map={triangle:"triangle",rtriangle:"rtTriangle",inverted:"triangle",diamond:"diamond",rhombus:"diamond",pentagon:"pentagon",hexagon:"hexagon",heptagon:"heptagon",octagon:"octagon",star:"star5",star4:"star4",star6:"star6",cross:"plus",trapezoid:"trapezoid",parallelogram:"parallelogram",rightArrow:"rightArrow",leftArrow:"leftArrow",upArrow:"upArrow",downArrow:"downArrow"};shape=Pptx.ShapeType[map[el.getAttribute("data-shape")]||"chevron"]||Pptx.ShapeType.chevron;}else return; }
-                  slide.addShape(shape,{x,y,w:Math.max(.01,w),h:Math.max(.01,h),rectRadius:n(el.getAttribute("rx"),0)/96,fill:{color:fill,transparency:el.getAttribute("fill")==="none"?100:0},line:{color:line,transparency:el.getAttribute("stroke")==="none"?100:0,width:lineW*72}});return;
-                }
-                Array.from(el.children||[]).forEach(function(child){addNode(child,tx,ty);});
-              }
-              // Flatten canvas layers in visual order. SVG text, primitive shapes and images remain native objects.
-              const layer = root.id === "canvas" ? root : root.querySelector("#canvas");
-              if (layer) Array.from(layer.children).forEach(function(el){ if(el.classList && el.classList.contains("canvas-item")) addNode(el); });
+        pptx: async function (pages) {
+          const Pptx = await loadLib("pptx");
+          const first = pages[0] || { width: 1080, height: 1080 };
+          const slideWpx = Math.max(1, Number(first.width) || 1080);
+          const slideHpx = Math.max(1, Number(first.height) || 1080);
+          const slideW = slideWpx / 96, slideH = slideHpx / 96;
+          const pres = new Pptx();
+          pres.defineLayout({ name: "REAR_CUSTOM", width: slideW, height: slideH });
+          pres.layout = "REAR_CUSTOM";
+          pres.title = baseName();
+          pres.author = "REAR Studio";
+
+          const warnings = [], warned = Object.create(null);
+          function warn(message) { if (!warned[message]) { warned[message] = true; warnings.push(message); } }
+          function n(v, d) { const x = parseFloat(v); return Number.isFinite(x) ? x : d; }
+          function hex(v, fallback) {
+            let h = String(v || fallback || "#FFFFFF").trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+            if (!h) return String(fallback || "FFFFFF").replace("#", "").toUpperCase();
+            h = h[1]; if (h.length === 3) h = h.split("").map(c => c + c).join("");
+            return h.toUpperCase();
+          }
+          function styleOf(el, parent) {
+            const s = Object.assign({}, parent || {}), inline = {};
+            (el.getAttribute("style") || "").split(";").forEach(part => { const i = part.indexOf(":"); if (i > 0) inline[part.slice(0, i).trim()] = part.slice(i + 1).trim(); });
+            ["fill","stroke","stroke-width","font-family","font-size","font-weight","font-style","text-anchor","opacity","fill-opacity","stroke-opacity"].forEach(k => {
+              const v = el.getAttribute(k) || inline[k]; if (v != null && v !== "") s[k] = v;
             });
-            return pres.write({outputType:"blob"});
-          }).then(function(blob){saveBlob(blob,baseName()+".pptx");});
+            return s;
+          }
+          function transformOf(value, parent) {
+            const t = Object.assign({ sx: 1, sy: 1, tx: 0, ty: 0 }, parent || {}), str = String(value || "");
+            if (/rotate|matrix|skew/i.test(str)) return null;
+            const re = /(translate|scale)\s*\(([^)]*)\)/g; let m;
+            while ((m = re.exec(str))) {
+              const a = m[2].trim().split(/[ ,]+/).filter(Boolean).map(Number);
+              if (!a.length || a.some(v => !Number.isFinite(v))) return null;
+              if (m[1] === "translate") { t.tx += (a[0] || 0) * t.sx; t.ty += (a.length > 1 ? a[1] : 0) * t.sy; }
+              else { t.sx *= a[0]; t.sy *= a.length > 1 ? a[1] : a[0]; }
+            }
+            return t;
+          }
+          function xy(pageFit, x, y) { return { x: (pageFit.ox + x * pageFit.scale) / 96, y: (pageFit.oy + y * pageFit.scale) / 96 }; }
+          function rect(pageFit, x, y, w, h) { const p = xy(pageFit, x, y); return { x: p.x, y: p.y, w: Math.max(.005, w * pageFit.scale / 96), h: Math.max(.005, h * pageFit.scale / 96) }; }
+          function hrefOf(el) { return el.getAttribute("href") || el.getAttributeNS("http://www.w3.org/1999/xlink", "href") || ""; }
+          function blobData(blob) { return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result || "")); r.onerror = reject; r.readAsDataURL(blob); }); }
+          async function normalizeImageData(data) {
+            // Keep GIF bytes intact so animated GIFs remain animated in PowerPoint.
+            if (/^data:image\/(png|jpeg|jpg|gif);/i.test(data)) return data;
+            return new Promise(resolve => {
+              const img = new Image();
+              img.onload = function () {
+                try {
+                  const c = document.createElement("canvas"); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+                  c.getContext("2d").drawImage(img, 0, 0);
+                  resolve(c.toDataURL("image/png"));
+                } catch (e) { warn("An image format could not be converted for PowerPoint and was skipped."); resolve(""); }
+              };
+              img.onerror = function () { warn("An image format could not be converted for PowerPoint and was skipped."); resolve(""); };
+              img.src = data;
+            });
+          }
+          async function imageData(href) {
+            if (/^data:image\//i.test(href)) return normalizeImageData(href);
+            try {
+              if (!/^https?:\/\//i.test(href) && !/^blob:/i.test(href)) throw new Error("unsupported image URL");
+              const response = await fetch(href, { mode: "cors", credentials: "omit" });
+              if (!response.ok) throw new Error("image request failed");
+              const blob = await response.blob();
+              if (!/^image\//i.test(blob.type || "")) throw new Error("not an image");
+              return await normalizeImageData(await blobData(blob));
+            } catch (e) {
+              warn("Some external images could not be embedded because their host blocks cross-origin access (CORS). The rest of the presentation was exported.");
+              return "";
+            }
+          }
+          async function prepareImages(root) {
+            for (const el of Array.from(root.querySelectorAll("image"))) {
+              const href = hrefOf(el); if (!href || /^data:image\//i.test(href)) continue;
+              const data = await imageData(href);
+              if (data) el.setAttribute("href", data); else el.remove();
+            }
+          }
+          async function rasterLayer(page, target, backgroundOnly) {
+            const svg = await pageSvgWithFonts(page);
+            const doc = new DOMParser().parseFromString(svg, "image/svg+xml"), root = doc.documentElement;
+            const defs = Array.from(root.children).filter(el => el.tagName.toLowerCase() === "defs");
+            const keep = backgroundOnly
+              ? Array.from(root.children).filter(el => el.tagName.toLowerCase() === "defs" || !(el.classList && el.classList.contains("canvas-item")))
+              : defs.concat(target.cloneNode(true));
+            Array.from(root.children).forEach(el => el.remove());
+            keep.forEach(el => root.appendChild(el));
+            root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            root.setAttribute("width", page.width); root.setAttribute("height", page.height);
+            await prepareImages(root);
+            return svgToPng(new XMLSerializer().serializeToString(root), page.width, page.height, 2);
+          }
+          function complex(node) {
+            const tag = node.tagName.toLowerCase(), tr = node.getAttribute("transform") || "", fill = node.getAttribute("fill") || "";
+            // Structured editor objects have dedicated native PowerPoint exporters; don't rasterize their SVG preview children.
+            if (tag === "g" && ["editable-chart", "editable-table"].includes(node.getAttribute("data-shape"))) return false;
+            // Circle and Polaroid frames can stay native (and keep animated GIFs); custom masks use a crisp raster fallback.
+            if (tag === "g" && node.hasAttribute("data-frame")) return !["circle", "polaroid"].includes(node.getAttribute("data-frame"));
+            if (/rotate|matrix|skew/i.test(tr) || /url\s*\(/i.test(fill) || node.hasAttribute("clip-path") || node.hasAttribute("mask") || node.hasAttribute("filter")) return true;
+            if (["path","polyline","foreignobject","use"].includes(tag)) return true;
+            if (tag === "polygon") { const p = (node.getAttribute("points") || "").trim().split(/[ ,]+/).filter(Boolean); if (p.length > 6 || !["triangle","star","star4","hexagon","pentagon","diamond","rhombus","rightArrow","leftArrow","upArrow","downArrow"].includes(node.getAttribute("data-shape"))) return true; }
+            return Array.from(node.children || []).some(complex);
+          }
+          function textOf(el) {
+            const spans = Array.from(el.children || []).filter(c => c.tagName.toLowerCase() === "tspan");
+            if (!spans.length) return (el.textContent || "").replace(/\r/g, "");
+            let out = "", previousY = null;
+            spans.forEach((span, index) => {
+              const y = span.getAttribute("y"), dy = span.getAttribute("dy");
+              const newLine = index > 0 && ((dy != null && Math.abs(n(dy, 0)) > 0.01) || (y != null && previousY != null && y !== previousY));
+              if (newLine) out += "\n";
+              out += span.textContent || "";
+              if (y != null) previousY = y;
+            });
+            return out;
+          }
+          async function addNode(slide, page, fit, el, parentTransform, parentStyle) {
+            const tag = el.tagName.toLowerCase();
+            if (["defs","metadata","title","desc"].includes(tag)) return;
+            const tr = transformOf(el.getAttribute("transform"), parentTransform);
+            if (!tr) throw new Error("Unsupported SVG transform");
+            const st = styleOf(el, parentStyle), fill = st.fill || "#2F7BFF", stroke = st.stroke || "none";
+            const fillColor = hex(fill, "#2F7BFF"), strokeColor = hex(stroke, fill);
+            const linePt = Math.max(.1, n(st["stroke-width"], 1) * fit.scale * .75);
+
+            if (tag === "g" && el.hasAttribute("data-frame")) {
+              const kind = el.getAttribute("data-frame"), image = el.querySelector("image[data-frame-img]");
+              if (kind === "arch") throw new Error("Arch photo frames require SVG clipping.");
+              // Polaroid frames include a native white card behind the picture.
+              for (const child of Array.from(el.children || [])) {
+                if (child.tagName.toLowerCase() === "defs" || child === image) continue;
+                await addNode(slide, page, fit, child, tr, st);
+              }
+              if (image) {
+                const data = await imageData(hrefOf(image));
+                if (data) {
+                  const ix = n(image.getAttribute("x"), 0) * tr.sx + tr.tx;
+                  const iy = n(image.getAttribute("y"), 0) * tr.sy + tr.ty;
+                  const iw = n(image.getAttribute("width"), 0) * Math.abs(tr.sx);
+                  const ih = n(image.getAttribute("height"), 0) * Math.abs(tr.sy);
+                  const b = rect(fit, ix, iy, iw, ih);
+                  const imageOptions = { data: data, x: b.x, y: b.y, w: b.w, h: b.h, sizing: { type: "cover", w: b.w, h: b.h } };
+                  if (kind === "circle") imageOptions.rounding = true;
+                  slide.addImage(imageOptions);
+                }
+              }
+              return;
+            }
+
+            if (tag === "g" && el.getAttribute("data-shape") === "editable-chart") {
+              const f = el.querySelector("rect"), x = f ? n(f.getAttribute("x"), 0) : page.width * .1, y = f ? n(f.getAttribute("y"), 0) : page.height * .1;
+              const w = f ? n(f.getAttribute("width"), page.width * .8) : page.width * .8, h = f ? n(f.getAttribute("height"), page.height * .8) : page.height * .8;
+              const b = rect(fit, x * tr.sx + tr.tx, y * tr.sy + tr.ty, w * Math.abs(tr.sx), h * Math.abs(tr.sy));
+              const labels = JSON.parse(el.getAttribute("data-chart-labels") || "[]"), values = JSON.parse(el.getAttribute("data-chart-values") || "[]").map(v => n(v, 0));
+              const colors = JSON.parse(el.getAttribute("data-chart-colors") || "[\"#1D5FD6\"]").map(v => hex(v));
+              const kind = el.getAttribute("data-chart-type") || "bar";
+              slide.addChart(kind === "line" ? "line" : kind === "pie" ? "pie" : kind === "donut" ? "doughnut" : "bar",
+                [{ name: "Series 1", labels, values }], { x: b.x, y: b.y, w: b.w, h: b.h, showTitle: true,
+                  title: el.getAttribute("data-chart-title") || "Chart", showLegend: false, showValue: false,
+                  chartColors: colors, catAxisLabelFontSize: 9, valAxisLabelFontSize: 9, showBorder: false });
+              return;
+            }
+            if (tag === "g" && el.getAttribute("data-shape") === "editable-table") {
+              const rows = Math.max(1, Math.round(n(el.getAttribute("data-table-rows"), 1))), cols = Math.max(1, Math.round(n(el.getAttribute("data-table-cols"), 1)));
+              const cells = Array.from({ length: rows }, () => Array.from({ length: cols }, () => ({ text: "", options: {} })));
+              const rs = Array.from(el.querySelectorAll(":scope > rect")), ts = Array.from(el.querySelectorAll(":scope > text.rear-table-cell-text"));
+              rs.forEach((cellRect, index) => { const r = Math.floor(index / cols), c = index % cols; if (cells[r] && cells[r][c]) cells[r][c].options.fill = { color: hex(cellRect.dataset.cellFill || cellRect.getAttribute("fill"), el.getAttribute("data-cell-fill") || "#FFFFFF") }; });
+              const first = rs[0], x0 = first ? n(first.getAttribute("x"), 0) : 0, y0 = first ? n(first.getAttribute("y"), 0) : 0;
+              const right = rs.reduce((m, r) => Math.max(m, n(r.getAttribute("x"), 0) + n(r.getAttribute("width"), 0)), x0);
+              const bottom = rs.reduce((m, r) => Math.max(m, n(r.getAttribute("y"), 0) + n(r.getAttribute("height"), 0)), y0);
+              const borderMode = el.getAttribute("data-border-mode") || "all", cellFill = hex(el.getAttribute("data-cell-fill"), "#FFFFFF"), borderColor = hex(el.getAttribute("data-border-color"), "#1D5FD6");
+              ts.forEach(t => { const r = Math.round(n(t.getAttribute("data-cell-row"), 0)), c = Math.round(n(t.getAttribute("data-cell-col"), 0)); if (!cells[r] || !cells[r][c]) return;
+                const tsx = styleOf(t, st); cells[r][c] = { text: t.textContent || "", options: { color: hex(tsx.fill, "#0B2A5B"), fontFace: String(tsx["font-family"] || "Arial").split(",")[0].replace(/["']/g, ""), fontSize: Math.max(6, n(tsx["font-size"], 16) * fit.scale * .75), bold: n(tsx["font-weight"], 400) >= 600, align: "center", valign: "mid", border: borderMode === "none" ? 0 : { pt: .6, color: borderColor }, margin: .03 } }; });
+              const b = rect(fit, x0 * tr.sx + tr.tx, y0 * tr.sy + tr.ty, Math.max(1, right - x0) * Math.abs(tr.sx), Math.max(1, bottom - y0) * Math.abs(tr.sy));
+              slide.addTable(cells, { x: b.x, y: b.y, w: b.w, h: b.h, rowH: b.h / rows, colW: b.w / cols, border: borderMode === "none" ? 0 : { pt: .6, color: borderColor }, margin: .03, autoFit: false });
+              return;
+            }
+            if (tag === "text") {
+              const px = n(el.getAttribute("x"), 0) * tr.sx + tr.tx, py = n(el.getAttribute("y"), 0) * tr.sy + tr.ty;
+              const fs = n(st["font-size"], 32) * Math.abs(tr.sy), content = textOf(el), lines = Math.max(1, content.split("\n").length);
+              const face = String(st["font-family"] || "Arial").split(",")[0].replace(/["']/g, "").trim() || "Arial";
+              const measure = document.createElement("canvas").getContext("2d"); let tw = n(el.getAttribute("textLength"), 0);
+              if (!tw && measure) { measure.font = (st["font-weight"] || "400") + " " + fs + "px " + face; tw = Math.max(fs, ...content.split("\n").map(line => measure.measureText(line).width)); }
+              if (!tw) tw = Math.max(fs, content.length * fs * .55);
+              const b = rect(fit, px, py - fs * .88, Math.max(fs, tw) * Math.abs(tr.sx), fs * 1.35 * lines);
+              slide.addText(content, { x: b.x, y: b.y, w: b.w, h: b.h, fontFace: face, fontSize: Math.max(1, fs * fit.scale * .75), color: hex(st.fill, "#0B2A5B"), bold: n(st["font-weight"], 400) >= 600 || st["font-weight"] === "bold", italic: st["font-style"] === "italic", align: st["text-anchor"] === "middle" ? "center" : st["text-anchor"] === "end" ? "right" : "left", valign: "mid", margin: 0, breakLine: false, fit: "shrink" });
+              return;
+            }
+            if (tag === "image") {
+              const data = await imageData(hrefOf(el)); if (!data) return;
+              const x = n(el.getAttribute("x"), 0) * tr.sx + tr.tx, y = n(el.getAttribute("y"), 0) * tr.sy + tr.ty;
+              const w = n(el.getAttribute("width"), 0) * Math.abs(tr.sx), h = n(el.getAttribute("height"), 0) * Math.abs(tr.sy), b = rect(fit, x, y, w, h);
+              slide.addImage({ data, x: b.x, y: b.y, w: b.w, h: b.h }); return;
+            }
+            if (["rect","circle","ellipse","line","polygon"].includes(tag)) {
+              let x, y, w, h, shape = pres.ShapeType.rect || "rect";
+              if (tag === "rect") { x = n(el.getAttribute("x"), 0); y = n(el.getAttribute("y"), 0); w = n(el.getAttribute("width"), 0); h = n(el.getAttribute("height"), 0); if (n(el.getAttribute("rx"), 0)) shape = pres.ShapeType.roundRect || "roundRect"; }
+              else if (tag === "circle" || tag === "ellipse") { const cx = n(el.getAttribute("cx"), 0), cy = n(el.getAttribute("cy"), 0), rx = n(el.getAttribute(tag === "circle" ? "r" : "rx"), 0), ry = n(el.getAttribute(tag === "circle" ? "r" : "ry"), rx); x = cx - rx; y = cy - ry; w = rx * 2; h = ry * 2; shape = pres.ShapeType.ellipse || "ellipse"; }
+              else if (tag === "line") { const p1 = xy(fit, n(el.getAttribute("x1"), 0) * tr.sx + tr.tx, n(el.getAttribute("y1"), 0) * tr.sy + tr.ty), p2 = xy(fit, n(el.getAttribute("x2"), 0) * tr.sx + tr.tx, n(el.getAttribute("y2"), 0) * tr.sy + tr.ty); slide.addShape(pres.ShapeType.line || "line", { x: p1.x, y: p1.y, w: p2.x - p1.x, h: p2.y - p1.y, line: { color: strokeColor, width: linePt, transparency: stroke === "none" ? 100 : 0 } }); return; }
+              else { const pts = (el.getAttribute("points") || "").trim().split(/[ ,]+/).map(Number), xs = [], ys = []; for (let i = 0; i < pts.length; i += 2) { xs.push(pts[i]); ys.push(pts[i + 1]); } x = Math.min(...xs); y = Math.min(...ys); w = Math.max(...xs) - x; h = Math.max(...ys) - y; const map = { triangle: "triangle", star: "star5", star4: "star4", hexagon: "hexagon", pentagon: "pentagon", diamond: "diamond", rhombus: "diamond", rightArrow: "rightArrow", leftArrow: "leftArrow", upArrow: "upArrow", downArrow: "downArrow" }; shape = pres.ShapeType[map[el.getAttribute("data-shape")] || "chevron"] || "chevron"; }
+              x = x * tr.sx + tr.tx; y = y * tr.sy + tr.ty; w *= Math.abs(tr.sx); h *= Math.abs(tr.sy);
+              const b = rect(fit, x, y, w, h), transparency = fill === "none" ? 100 : Math.max(0, Math.min(100, (1 - n(st.opacity, 1) * n(st["fill-opacity"], 1)) * 100));
+              slide.addShape(shape, { x: b.x, y: b.y, w: b.w, h: b.h, fill: { color: fillColor, transparency }, line: { color: strokeColor, transparency: stroke === "none" ? 100 : 0, width: linePt } }); return;
+            }
+            if (tag === "g" || tag === "svg") { for (const child of Array.from(el.children || [])) await addNode(slide, page, fit, child, tr, st); return; }
+            throw new Error("Unsupported SVG element: " + tag);
+          }
+
+          for (const page of pages) {
+            const pw = Math.max(1, Number(page.width) || slideWpx), ph = Math.max(1, Number(page.height) || slideHpx);
+            // PPTX has one presentation-wide size. Different-sized pages are centered and letterboxed without distortion.
+            const k = Math.min(slideWpx / pw, slideHpx / ph), fit = { scale: k, ox: (slideWpx - pw * k) / 2, oy: (slideHpx - ph * k) / 2 };
+            const slide = pres.addSlide(); slide.background = { color: "FFFFFF" };
+            const parsed = new DOMParser().parseFromString(page.svg, "image/svg+xml"), root = parsed.documentElement;
+            if (!root || root.nodeName.toLowerCase() !== "svg" || parsed.querySelector("parsererror")) { warn("A slide contained invalid SVG and could not be converted."); continue; }
+            const bgRect = Array.from(root.children).find(el => el.tagName.toLowerCase() === "rect" && Math.abs(n(el.getAttribute("width"), 0) - pw) < 1 && Math.abs(n(el.getAttribute("height"), 0) - ph) < 1);
+            const bgFill = bgRect ? bgRect.getAttribute("fill") : "#FFFFFF";
+            if (bgFill && bgFill !== "none" && !/url\s*\(/i.test(bgFill)) slide.background = { color: hex(bgFill) };
+            const hasBgLayers = /url\s*\(/i.test(bgFill || "") || Array.from(root.children).some(el => el.tagName.toLowerCase() === "rect" && el !== bgRect && Math.abs(n(el.getAttribute("width"), 0) - pw) < 1 && Math.abs(n(el.getAttribute("height"), 0) - ph) < 1);
+            if (hasBgLayers) {
+              try { const png = await rasterLayer(page, null, true); if (png) { const b = rect(fit, 0, 0, pw, ph); slide.addImage({ data: png, x: b.x, y: b.y, w: b.w, h: b.h }); } else warn("A gradient or pattern background could not be rendered; a solid background was used."); }
+              catch (e) { warn("A gradient or pattern background could not be rendered; a solid background was used."); }
+            }
+            const items = Array.from(root.children).filter(el => el.classList && el.classList.contains("canvas-item"));
+            for (const item of items) {
+              if (complex(item)) {
+                try { const png = await rasterLayer(page, item, false); if (png) { const b = rect(fit, 0, 0, pw, ph); slide.addImage({ data: png, x: b.x, y: b.y, w: b.w, h: b.h }); } else warn("Some complex vector artwork could not be rendered into the PowerPoint file."); }
+                catch (e) { warn("Some complex vector artwork could not be rendered into the PowerPoint file."); }
+                continue;
+              }
+              try { await addNode(slide, page, fit, item, null, {}); }
+              catch (e) {
+                try { const png = await rasterLayer(page, item, false); if (png) { const b = rect(fit, 0, 0, pw, ph); slide.addImage({ data: png, x: b.x, y: b.y, w: b.w, h: b.h }); } else warn("Some slide artwork could not be converted and may be missing."); }
+                catch (rasterError) { warn("Some slide artwork could not be converted and may be missing."); }
+              }
+            }
+          }
+          // Wait for every async image conversion and slide object before writing the Office package.
+          await pres.writeFile({ fileName: baseName() + ".pptx" });
+          return { warnings: warnings, slides: pages.length };
         },
         docx: function (pages) {
           return Promise.all([loadLib("docx"), renderAll(pages, exportScale(pages))]).then(function (r) {
@@ -3261,9 +3433,18 @@
         confirmBtn.disabled = true;
         confirmBtn.textContent = "Preparing " + FORMAT_LABEL[fmt] + "…";
         warningEl.hidden = true;
-        BUILDERS[fmt](exportPages).then(function () {
+        BUILDERS[fmt](exportPages).then(function (result) {
           confirmBtn.disabled = false;
           closeModal();
+          if (fmt === "pptx" && result && result.warnings && result.warnings.length) {
+            const toast = document.createElement("div");
+            toast.className = "rear-export-toast";
+            toast.setAttribute("role", "status");
+            toast.textContent = "PowerPoint exported. " + result.warnings.join(" ");
+            document.body.appendChild(toast);
+            setTimeout(function () { toast.classList.add("is-visible"); }, 20);
+            setTimeout(function () { toast.classList.remove("is-visible"); setTimeout(function () { toast.remove(); }, 250); }, 9000);
+          }
         }).catch(function (err) {
           confirmBtn.disabled = false;
           confirmBtn.textContent = label;

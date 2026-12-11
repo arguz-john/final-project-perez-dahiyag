@@ -21,7 +21,7 @@ Students create custom graphic designs in their browser by resizing a canvas, cu
 ## Pages
 - Homepage (`index.html`): Introduces REAR Studio, highlights key features, and has a "Start Designing" button leading to the workspace.
 - App page (`studio.html`): The main graphic design workspace with canvas size controls, background/pattern options, text styling tools, and an image export dialog.
-- Templates page (`templates.html`): Displays ready-made starter presets (e.g., School Poster, Presentation Slide, Social Media Post) that open in the studio.
+- Templates page: Displays ready-made starter presets (e.g., School Poster, Presentation Slide, Social Media Post) that open in the studio.
 - About / Guide page (`about.html`): Explains how to use the tools, lists keyboard/design tips, and introduces the creators.
 
 ## Team

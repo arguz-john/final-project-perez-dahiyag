@@ -3944,3 +3944,27 @@ body.is-presenting { overflow: hidden; }
 .pj-card-action:hover { background:var(--sky); }
 
 .export-format-note { margin:8px 0 12px; font-size:.78rem; }
+
+
+/* PowerPoint export status: non-blocking notice for partial CORS / SVG fallbacks. */
+.rear-export-toast {
+  position: fixed;
+  z-index: 100000;
+  left: 50%;
+  bottom: 28px;
+  width: min(620px, calc(100vw - 32px));
+  padding: 13px 16px;
+  border: 1px solid rgba(29, 95, 214, .22);
+  border-radius: 12px;
+  background: #fff;
+  color: #0b2a5b;
+  box-shadow: 0 12px 36px rgba(11, 42, 91, .18);
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity .2s ease, transform .2s ease;
+  pointer-events: none;
+}
+.rear-export-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .rear-export-toast { transition: none; } }
