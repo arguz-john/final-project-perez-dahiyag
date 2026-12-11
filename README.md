@@ -29,4 +29,4 @@ Students create custom graphic designs in their browser by resizing a canvas, cu
 - Dahiyag, Riemz John –UI/UX Designer & HTML/CSS Structure
 
 ## Live Link
-<!-- Add your GitHub Pages link once deployed. -->
+http://127.0.0.1:5500/index.html
