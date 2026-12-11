@@ -381,6 +381,11 @@
           </div>
         </div>
 
+        <div class="pj-management-row">
+          <button type="button" id="pj-new-project" class="btn-apply">＋ New Blank Project</button>
+          <label class="visually-hidden" for="pj-sort">Sort projects</label>
+          <select id="pj-sort" class="pj-sort"><option value="modified">Last modified</option><option value="newest">Newest first</option><option value="alpha">Alphabetical A–Z</option></select>
+        </div>
         <div class="pj-tabs" role="tablist" aria-label="Project filters">
           <button type="button" role="tab" class="pj-tab is-active" data-proj-tab="all" aria-selected="true">All</button>
           <button type="button" role="tab" class="pj-tab" data-proj-tab="designs" aria-selected="false">Designs</button>
@@ -704,10 +709,11 @@
         <legend>File type <span id="export-page-count" class="export-page-count"></span></legend>
         <label><input type="radio" name="export-format" value="png" checked> <span>PNG</span></label>
         <label><input type="radio" name="export-format" value="pdf"> <span>PDF</span></label>
-        <label><input type="radio" name="export-format" value="pptx"> <span>PPTX</span></label>
+        <label><input type="radio" name="export-format" value="pptx"> <span>PowerPoint (.pptx) — Editable slides</span></label>
         <label><input type="radio" name="export-format" value="docx"> <span>DOCX</span></label>
         <label><input type="radio" name="export-format" value="svg"> <span>SVG</span></label>
       </fieldset>
+      <p class="placeholder-note export-format-note">PowerPoint export creates editable slide objects. An internet connection may be needed to load the export library the first time.</p>
       <div id="export-preview-wrap" class="export-preview-wrap" hidden>
         <img id="export-preview-img" alt="Preview of your design">
       </div>
